@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.SwipeRight
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -113,6 +114,10 @@ internal val playerStyleCatalog: List<PlayerStyleInfo> = listOf(
     PlayerStyleInfo(
         PlayerStyle.DIAL, "Dial", "Rotary ring, spin to scrub",
         Icons.Rounded.RadioButtonChecked, MaterialShapes.Sunny
+    ),
+    PlayerStyleInfo(
+        PlayerStyle.VINYL, "Vinyl", "Spinning platter & tonearm deck",
+        Icons.Rounded.Album, MaterialShapes.Cookie12Sided
     ),
     PlayerStyleInfo(
         PlayerStyle.HERO, "Hero", "Full-bleed art, big play button",
@@ -550,6 +555,44 @@ private fun PlayerStylePreview(style: PlayerStyle, modifier: Modifier = Modifier
                     }
                 }
             }
+
+            // Spinning vinyl platter with center label + floating glass transport pill.
+            PlayerStyle.VINYL -> Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize(0.42f)
+                            .clip(CircleShape)
+                            .background(art),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(3.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(soft)
+                )
+            }
         }
     }
 }
@@ -591,6 +634,7 @@ internal fun playerStyleLabel(style: PlayerStyle): String = when (style) {
     PlayerStyle.MORPH -> stringResource(R.string.ps_style_morph)
     PlayerStyle.DIAL -> stringResource(R.string.ps_style_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_style_hero)
+    PlayerStyle.VINYL -> "Vinyl"
 }
 
 @Composable
@@ -604,4 +648,5 @@ internal fun playerStyleSubtitle(style: PlayerStyle): String = when (style) {
     PlayerStyle.MORPH -> stringResource(R.string.ps_sub_morph)
     PlayerStyle.DIAL -> stringResource(R.string.ps_sub_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_sub_hero)
+    PlayerStyle.VINYL -> "Spinning platter & tonearm deck"
 }

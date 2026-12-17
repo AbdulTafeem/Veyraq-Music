@@ -3335,5 +3335,7 @@ enum class PlayerStyle {
     /** Rotary instrument: a tick-ring dial spun to scrub */
     DIAL,
     /** Full-bleed artwork over a tonal deck with an oversized play disc */
-    HERO
+    HERO,
+    /** 33 1/3 RPM vinyl platter with articulated tonearm and Liquid Glass deck */
+    VINYL
 }
