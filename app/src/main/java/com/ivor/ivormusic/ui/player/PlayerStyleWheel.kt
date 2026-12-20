@@ -297,7 +297,7 @@ fun PlayerStyleWheel(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            val radius = minOf(maxWidth, maxHeight) * 0.36f
+            val radius = minOf(maxWidth, maxHeight) * (if (entries.size > 9) 0.425f else 0.36f)
             val radiusPx = with(density) { radius.toPx() }
 
             // Center readout: what you are on, or what you are aiming at.
@@ -373,7 +373,7 @@ fun PlayerStyleWheel(
                             Icon(
                                 imageVector = entry.icon,
                                 contentDescription = playerStyleLabel(entry.style),
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(if (entries.size > 9) 22.dp else 26.dp)
                             )
                         }
                     }
