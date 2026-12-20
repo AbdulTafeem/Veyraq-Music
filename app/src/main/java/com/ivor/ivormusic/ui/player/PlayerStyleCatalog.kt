@@ -118,10 +118,6 @@ internal val playerStyleCatalog: List<PlayerStyleInfo> = listOf(
         Icons.Rounded.RadioButtonChecked, MaterialShapes.Sunny
     ),
     PlayerStyleInfo(
-        PlayerStyle.VINYL, "Vinyl", "Spinning platter & tonearm deck",
-        Icons.Rounded.Album, MaterialShapes.Cookie12Sided
-    ),
-    PlayerStyleInfo(
         PlayerStyle.BLOSSOM, "Blossom", "Blooming lyrics & ambient aura",
         Icons.Rounded.AutoAwesome, MaterialShapes.Flower
     ),
@@ -568,12 +564,6 @@ private fun PlayerStylePreview(style: PlayerStyle, modifier: Modifier = Modifier
 
             // Pieces placed off the usual grid, one of them lifted as if
             // being dragged into place.
-            PlayerStyle.VINYL -> Box(
-                modifier = Modifier.fillMaxSize().clip(CircleShape).background(art),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface))
-            }
             PlayerStyle.BLOSSOM -> Box(
                 modifier = Modifier.fillMaxSize().clip(CircleShape).background(soft),
                 contentAlignment = Alignment.Center
@@ -665,7 +655,6 @@ internal fun playerStyleLabel(style: PlayerStyle): String = when (style) {
     PlayerStyle.MORPH -> stringResource(R.string.ps_style_morph)
     PlayerStyle.DIAL -> stringResource(R.string.ps_style_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_style_hero)
-    PlayerStyle.VINYL -> "Vinyl"
     PlayerStyle.BLOSSOM -> "Blossom"
     PlayerStyle.CUSTOM -> stringResource(R.string.ps_style_custom)
 }
@@ -681,7 +670,6 @@ internal fun playerStyleSubtitle(style: PlayerStyle): String = when (style) {
     PlayerStyle.MORPH -> stringResource(R.string.ps_sub_morph)
     PlayerStyle.DIAL -> stringResource(R.string.ps_sub_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_sub_hero)
-    PlayerStyle.VINYL -> "Spinning platter & tonearm deck"
     PlayerStyle.BLOSSOM -> "Blooming lyrics & ambient aura"
     PlayerStyle.CUSTOM -> stringResource(R.string.ps_sub_custom)
 }

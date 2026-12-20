@@ -995,20 +995,6 @@ fun ExpandablePlayer(
                                     onOpenAlbum = onOpenAlbum
                                 )
                             }
-                            PlayerStyle.VINYL -> {
-                                VinylPlayerSheetContent(
-                                    viewModel = viewModel,
-                                    ambientBackground = ambientBackground,
-                                    onCollapse = { onExpandChange(false) },
-                                    onLoadMore = {
-                                        viewModel.loadMoreRecommendations()
-                                    },
-                                    onArtistClick = onArtistClick,
-                                    onWatchAsVideo = onWatchAsVideo,
-                                    onAlbumClick = onAlbumClick,
-                                    onOpenAlbum = onOpenAlbum
-                                )
-                            }
                             PlayerStyle.BLOSSOM -> {
                                 BlossomPlayerSheetContent(
                                     viewModel = viewModel,

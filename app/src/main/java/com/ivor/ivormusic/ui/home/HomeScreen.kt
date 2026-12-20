@@ -1334,6 +1334,8 @@ fun HomeScreen(
                                                 )
                                             } else {
                                             SpotlightHomeContent(
+                                                onRecentAlbumClick = { _ -> },
+                                                onOpenLiveDevice = { _ -> },
                                                 hiddenSections = homeNavigation.hiddenHomeSections,
                                                 isOffline = !spotlightOnline,
                                                 offlineSongs = spotlightOfflineSongs,

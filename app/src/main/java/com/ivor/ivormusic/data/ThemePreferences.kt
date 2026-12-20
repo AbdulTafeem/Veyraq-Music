@@ -2021,7 +2021,7 @@ class ThemePreferences(context: Context) {
      * a different style than the one someone who never chose would get.
      */
     private fun getPlayerStylePreference(): PlayerStyle {
-        val styleName = prefs.getString(KEY_PLAYER_STYLE, PlayerStyle.EDITORIAL.name)
+        val rawStyle = prefs.getString(KEY_PLAYER_STYLE, PlayerStyle.EDITORIAL.name); val styleName = if (rawStyle == "VINYL") PlayerStyle.BLOSSOM.name else rawStyle
         return try {
             PlayerStyle.valueOf(styleName ?: PlayerStyle.EDITORIAL.name)
         } catch (e: IllegalArgumentException) {
@@ -3584,8 +3584,6 @@ enum class PlayerStyle {
     HERO,
     /** A layout the user built themselves (`data/playerlayout/`) */
     CUSTOM,
-    /** 33 1/3 RPM vinyl platter with articulated tonearm and Liquid Glass deck */
-    VINYL,
     /** Blooming lyrics-first player with soft ambient aura and Liquid Glass deck */
     BLOSSOM
 }
