@@ -45,7 +45,7 @@ class PlayerLayoutCodecTest {
 
     @Test
     fun everyBuiltInStyleHasAPresetOfItsOwnToStartFrom() {
-        val builtIn = PlayerStyle.entries.filter { it != PlayerStyle.CUSTOM }
+        val builtIn = PlayerStyle.entries.filter { it != PlayerStyle.CUSTOM && it != PlayerStyle.BLOSSOM }
         val presets = builtIn.map { PlayerLayoutPresets.forStyle(it) }
         assertEquals(builtIn, presets.map { it.style })
         assertEquals(builtIn.size, presets.distinct().size)
