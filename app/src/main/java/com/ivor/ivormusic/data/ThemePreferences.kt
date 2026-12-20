@@ -87,17 +87,12 @@ class ThemePreferences(context: Context) {
         _overtoneHomeStyle.asStateFlow()
 
     private fun getOvertoneHomeStylePreference(): com.ivor.ivormusic.ui.home.OvertoneHomeStyle {
-        val raw = prefs.getString("overtone_home_style", com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name)
-        return if (raw == com.ivor.ivormusic.ui.home.OvertoneHomeStyle.CLASSIC.name) {
-            com.ivor.ivormusic.ui.home.OvertoneHomeStyle.CLASSIC
-        } else {
-            com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
-        }
+        return com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
     }
 
     fun setOvertoneHomeStyle(style: com.ivor.ivormusic.ui.home.OvertoneHomeStyle) {
-        prefs.edit().putString("overtone_home_style", style.name).apply()
-        _overtoneHomeStyle.value = style
+        prefs.edit().putString("overtone_home_style", com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name).apply()
+        _overtoneHomeStyle.value = com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
     }
 
     private val _christmasSnow = MutableStateFlow(getChristmasSnowPreference())
