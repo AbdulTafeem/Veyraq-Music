@@ -3404,7 +3404,7 @@
     </plurals>
     <string name="cloud_server">Server address</string>
     <string name="cloud_server_placeholder">cloud.example.com</string>
-    <string name="cloud_server_help">Veyraq\'s own server is filled in. Veyraq Cloud is open source, so you can type the address of any server, your own included.</string>
+    <string name="cloud_server_help">Enter the address of your Veyraq Cloud server to connect or create an account.</string>
     <string name="cloud_server_default">Use Veyraq\'s server</string>
     <string name="cloud_create">Create an account</string>
     <string name="cloud_join">Join with a code</string>

@@ -555,7 +555,7 @@ private fun ServerField(value: String, onChange: (String) -> Unit, modifier: Mod
         placeholder = { Text(stringResource(R.string.cloud_server_placeholder)) },
         supportingText = { Text(stringResource(R.string.cloud_server_help)) },
         leadingIcon = { Icon(Icons.Rounded.Dns, null) },
-        trailingIcon = if (value.trim() != KodaCloud.DEFAULT_SERVER) {
+        trailingIcon = if (KodaCloud.DEFAULT_SERVER.isNotEmpty() && value.trim() != KodaCloud.DEFAULT_SERVER) {
             {
                 IconButton(onClick = { onChange(KodaCloud.DEFAULT_SERVER) }) {
                     Icon(Icons.Rounded.Restore, stringResource(R.string.cloud_server_default))
