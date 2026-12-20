@@ -36,7 +36,7 @@ fun ChristmasSnowOverlay(
     visible: Boolean,
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
-    flakeCount: Int = 46
+    flakeCount: Int = 22
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -65,7 +65,7 @@ fun ChristmasSnowOverlay(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = 0.96f }
+                .graphicsLayer { alpha = 0.55f }
         ) {
             @Suppress("UNUSED_VARIABLE")
             val tick = frameTickNanos

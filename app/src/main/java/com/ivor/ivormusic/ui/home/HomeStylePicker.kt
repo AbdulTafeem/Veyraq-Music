@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 
 /**
@@ -204,5 +210,65 @@ private fun WireBar(color: Color, height: androidx.compose.ui.unit.Dp, fraction:
             .height(height)
             .clip(RoundedCornerShape(3.dp))
             .background(color),
+    )
+}
+
+@Composable
+fun OvertoneHomeStylePicker(
+    selectedStyle: OvertoneHomeStyle,
+    onStyleChange: (OvertoneHomeStyle) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OvertoneHomeStyle.entries.forEach { style ->
+            val isSelected = style == selectedStyle
+            val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceContainerLow
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(bgColor)
+                    .border(1.5.dp, borderColor, RoundedCornerShape(16.dp))
+                    .clickable { onStyleChange(style) }
+                    .padding(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = style.label,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (style == OvertoneHomeStyle.OVERTONE) {
+                            "Quick-resume grid, picks & poster shelf"
+                        } else {
+                            "Classic & Spotlight shelves"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+@Composable
+fun OvertoneHomeStylePrefPicker(
+    preferences: com.ivor.ivormusic.data.ThemePreferences,
+    modifier: Modifier = Modifier
+) {
+    val selectedStyle by preferences.overtoneHomeStyleFlow.collectAsState(
+        initial = OvertoneHomeStyle.OVERTONE
+    )
+    OvertoneHomeStylePicker(
+        selectedStyle = selectedStyle,
+        onStyleChange = { chosen -> preferences.setOvertoneHomeStyle(chosen) },
+        modifier = modifier
     )
 }

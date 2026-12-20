@@ -82,6 +82,23 @@ class ThemePreferences(context: Context) {
 
     private val _appIcon = MutableStateFlow(getAppIconPreference())
 
+    private val _overtoneHomeStyle = MutableStateFlow(getOvertoneHomeStylePreference())
+    val overtoneHomeStyleFlow: StateFlow<com.ivor.ivormusic.ui.home.OvertoneHomeStyle> =
+        _overtoneHomeStyle.asStateFlow()
+
+    private fun getOvertoneHomeStylePreference(): com.ivor.ivormusic.ui.home.OvertoneHomeStyle {
+        val raw = prefs.getString("overtone_home_style", com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name)
+        return if (raw == com.ivor.ivormusic.ui.home.OvertoneHomeStyle.CLASSIC.name) {
+            com.ivor.ivormusic.ui.home.OvertoneHomeStyle.CLASSIC
+        } else {
+            com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
+        }
+    }
+
+    fun setOvertoneHomeStyle(style: com.ivor.ivormusic.ui.home.OvertoneHomeStyle) {
+        prefs.edit().putString("overtone_home_style", style.name).apply()
+        _overtoneHomeStyle.value = style
+    }
     private val _christmasSnow = MutableStateFlow(getChristmasSnowPreference())
     val christmasSnow: StateFlow<Boolean> = _christmasSnow.asStateFlow()
     val appIcon: StateFlow<String> = _appIcon.asStateFlow()
@@ -3337,5 +3354,7 @@ enum class PlayerStyle {
     /** Full-bleed artwork over a tonal deck with an oversized play disc */
     HERO,
     /** 33 1/3 RPM vinyl platter with articulated tonearm and Liquid Glass deck */
-    VINYL
+    VINYL,
+    /** Blooming lyrics-first player with soft ambient aura and Liquid Glass deck */
+    BLOSSOM
 }

@@ -4250,6 +4250,94 @@ fun PlaylistDetailScreen(
         albumArtUri = heroArt,
         base = MaterialTheme.colorScheme
     )
+    val overtoneHomeStyle by com.ivor.ivormusic.ui.home.OvertoneThemeState.homeStyle
+    if (overtoneHomeStyle == com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE && !isReorderMode) {
+        MaterialTheme(colorScheme = artworkScheme) {
+            OvertonePlaylistDetailContent(
+                playlist = resolvedPlaylist,
+                heroArt = heroArt,
+                songs = songs,
+                filteredSongs = filteredSongs,
+                searchQuery = searchQuery,
+                onSearchQueryChange = {
+                    searchQuery = it
+                    isSearchActive = it.isNotEmpty()
+                },
+                isAlbum = isAlbum,
+                isSavedPlaylist = isSavedPlaylist,
+                canSavePlaylist = canSavePlaylist,
+                canAddSongs = onSearchSongsRequest != null && (isLocalPlaylist || canReorderRemote),
+                onBack = {
+                    commitLocalOrder()
+                    onBack()
+                },
+                onShare = {
+                    val shareUrl = when {
+                        isAlbum -> "https://music.youtube.com/browse/${resolvedPlaylist.id}"
+                        resolvedPlaylist.id.startsWith("PL") -> "https://music.youtube.com/playlist?list=${resolvedPlaylist.id}"
+                        else -> resolvedPlaylist.name
+                    }
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, resolvedPlaylist.name)
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareUrl)
+                    }
+                    shareContext.startActivity(android.content.Intent.createChooser(sendIntent, null))
+                },
+                onMoreClick = { showOverflow = true },
+                onPlayAll = {
+                    if (sortedSongs.isNotEmpty()) onPlayQueue(sortedSongs, sortedSongs.first())
+                },
+                onShuffleAll = {
+                    if (songs.isNotEmpty()) onShuffleQueue(songs)
+                },
+                onAddOrSaveClick = {
+                    if (onSearchSongsRequest != null && (isLocalPlaylist || canReorderRemote)) {
+                        onSearchSongsRequest()
+                    } else if (canSavePlaylist) {
+                        val nowSaved = viewModel.toggleSavedPlaylist(resolvedPlaylist, isAlbum = isAlbum)
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        scope.launch {
+                            val snackbarMsg =
+                                if (nowSaved) shareContext.getString(R.string.lib_saved_to_library)
+                                else shareContext.getString(R.string.lib_removed_from_library)
+                            snackbarHostState.showSnackbar(snackbarMsg)
+                        }
+                    }
+                },
+                onSongClick = { song -> onPlayQueue(filteredSongs, song) },
+                onSongMoreClick = onSongLongPress,
+                listBottomPadding = 160.dp,
+                overflowDropdown = {
+                    DropdownMenu(
+                        expanded = showOverflow,
+                        onDismissRequest = { showOverflow = false }
+                    ) {
+                        if (isLocalPlaylist && onAddSongsRequest != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.lib_add_from_playlists)) },
+                                onClick = {
+                                    showOverflow = false
+                                    onAddSongsRequest()
+                                }
+                            )
+                        }
+                        if (songs.isNotEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.pl_export)) },
+                                onClick = {
+                                    showOverflow = false
+                                    showExportSheet = true
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        }
+        return
+    }
+
     MaterialTheme(colorScheme = artworkScheme) {
     Scaffold(
         topBar = {

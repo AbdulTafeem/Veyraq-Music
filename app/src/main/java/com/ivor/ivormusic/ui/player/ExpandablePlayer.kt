@@ -409,8 +409,8 @@ fun ExpandablePlayer(
             modifier = Modifier
                 .padding(bottom = bottomPadding.coerceAtLeast(0.dp))
                 .padding(
-                    start = startPadding.coerceAtLeast(0.dp),
-                    end = endPadding.coerceAtLeast(0.dp)
+                    start = if (expandProgress > 0.99f) 0.dp else (startPadding * (1f - expandProgress)).coerceAtLeast(0.dp),
+                    end = if (expandProgress > 0.99f) 0.dp else (endPadding * (1f - expandProgress)).coerceAtLeast(0.dp)
                 )
                 // The follow fades out as the player expands: a fullscreen
                 // player has no navigation bar to sit above.
@@ -563,7 +563,7 @@ fun ExpandablePlayer(
             border = if (expandProgress < 0.08f && !(com.ivor.ivormusic.ui.theme.LocalGlassNavMini.current && com.ivor.ivormusic.ui.theme.LocalGlassQuality.current != com.ivor.ivormusic.ui.theme.GlassQuality.OFF)) {
                 androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
             } else null,
-            color = if (com.ivor.ivormusic.ui.theme.LocalGlassNavMini.current && com.ivor.ivormusic.ui.theme.LocalGlassQuality.current != com.ivor.ivormusic.ui.theme.GlassQuality.OFF) Color.Transparent else containerColor
+            color = if (com.ivor.ivormusic.ui.theme.LocalGlassNavMini.current && com.ivor.ivormusic.ui.theme.LocalGlassQuality.current != com.ivor.ivormusic.ui.theme.GlassQuality.OFF) androidx.compose.ui.graphics.lerp(Color.Transparent, MaterialTheme.colorScheme.surface, ((expandProgress - 0.05f) / 0.25f).coerceIn(0f, 1f)) else containerColor
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val glassMiniAlpha = (1f - expandProgress * 2.5f).coerceIn(0f, 1f)
@@ -973,6 +973,21 @@ fun ExpandablePlayer(
                             PlayerStyle.VINYL -> {
                                 VinylPlayerSheetContent(
                                     viewModel = viewModel,
+                                    ambientBackground = ambientBackground,
+                                    onCollapse = { onExpandChange(false) },
+                                    onLoadMore = {
+                                        viewModel.loadMoreRecommendations()
+                                    },
+                                    onArtistClick = onArtistClick,
+                                    onWatchAsVideo = onWatchAsVideo,
+                                    onAlbumClick = onAlbumClick,
+                                    onOpenAlbum = onOpenAlbum
+                                )
+                            }
+                            PlayerStyle.BLOSSOM -> {
+                                BlossomPlayerSheetContent(
+                                    viewModel = viewModel,
+                                    ambientBackground = ambientBackground,
                                     onCollapse = { onExpandChange(false) },
                                     onLoadMore = {
                                         viewModel.loadMoreRecommendations()

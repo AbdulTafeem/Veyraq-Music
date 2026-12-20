@@ -313,6 +313,8 @@ fun HomeScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val homePreferences = remember(context) { com.ivor.ivormusic.data.ThemePreferences(context) }
+    val overtoneHomeStyle by homePreferences.overtoneHomeStyleFlow.collectAsState()
+    androidx.compose.runtime.SideEffect { OvertoneThemeState.homeStyle.value = overtoneHomeStyle }
     val localSongs by viewModel.songs.collectAsState()
     val youtubeSongs by viewModel.youtubeSongs.collectAsState()
     val isYouTubeConnected by viewModel.isYouTubeConnected.collectAsState()
@@ -1273,6 +1275,63 @@ fun HomeScreen(
                                             val spotlightOfflineSongs = remember(spotlightDownloads, spotlightReadyOffline) {
                                                 (spotlightDownloads + spotlightReadyOffline.songs).distinctBy { it.id }
                                             }
+                                            if (overtoneHomeStyle == OvertoneHomeStyle.OVERTONE) {
+                                                val overtoneCurrentSong by playerViewModel.currentSong.collectAsState()
+                                                val overtoneIsPlaying by playerViewModel.isPlaying.collectAsState()
+                                                OvertoneHomeScreen(
+                                                    songs = songs,
+                                                    recentlyPlayed = recentlyPlayed,
+                                                    likedSongs = spotlightLiked,
+                                                    playlists = spotlightPlaylists,
+                                                    currentSongId = overtoneCurrentSong?.id,
+                                                    isPlaying = overtoneIsPlaying,
+                                                    isInitialLoading = isLoading && songs.isEmpty(),
+                                                    onSongLongPress = { song -> songOptionsTarget = song },
+                                                    onSongClick = { song ->
+                                                        playerViewModel.playQueue(songs, song)
+                                                        showPlayerSheet = true
+                                                    },
+                                                    onPlaySongs = { queue, start ->
+                                                        playerViewModel.playQueue(queue, start)
+                                                        showPlayerSheet = true
+                                                    },
+                                                    onRecentClick = { song ->
+                                                        playerViewModel.playQueue(recentlyPlayed, song)
+                                                        showPlayerSheet = true
+                                                    },
+                                                    onPlaylistClick = { playlist ->
+                                                        noteLibraryReturn()
+                                                        viewedPlaylistFromHome = playlist
+                                                        selectedTab = 2
+                                                    },
+                                                    onOpenLiked = {
+                                                        noteLibraryReturn()
+                                                        viewedPlaylistFromHome = com.ivor.ivormusic.data.PlaylistDisplayItem(
+                                                            context.getString(R.string.liked_songs), "LM", "You", spotlightLiked.size, null
+                                                        )
+                                                        selectedTab = 2
+                                                    },
+                                                    onSpinClick = { _ ->
+                                                        val pool = songs.ifEmpty { spotlightOfflineSongs }
+                                                        if (pool.isNotEmpty()) {
+                                                            playerViewModel.playQueue(pool.shuffled(), null)
+                                                            showPlayerSheet = true
+                                                        }
+                                                    },
+                                                    onProfileClick = {
+                                                        noteLibraryReturn()
+                                                        selectedTab = 2
+                                                    },
+                                                    onSettingsClick = onNavigateToSettings,
+                                                    onDownloadsClick = onNavigateToDownloads,
+                                                    isDarkMode = isDarkMode,
+                                                    contentPadding = listContentPadding,
+                                                    videoMode = videoMode,
+                                                    onVideoModeToggle = onVideoModeToggle,
+                                                    listState = musicHomeScrollState,
+                                                    hiddenSections = homeNavigation.hiddenHomeSections
+                                                )
+                                            } else {
                                             SpotlightHomeContent(
                                                 hiddenSections = homeNavigation.hiddenHomeSections,
                                                 isOffline = !spotlightOnline,
@@ -1336,6 +1395,7 @@ fun HomeScreen(
                                                 filter = spotlightFilter,
                                                 onFilterChange = { spotlightFilter = it }
                                             )
+                                            }
                                         } else {
                                             // Music Mode: Show original content. The first load
                                             // renders the real screen with placeholders in the
@@ -1786,13 +1846,25 @@ fun HomeScreen(
                     )
                 }
             }
-        } else listOf(
+        } else if (overtoneHomeStyle == OvertoneHomeStyle.OVERTONE) listOf(
+            Triple(0, stringResource(R.string.tab_home), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeOutlined)),
+            Triple(1, stringResource(R.string.tab_search), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchOutlined)),
+            Triple(4, "Explore", Pair(androidx.compose.material.icons.Icons.Filled.Subscriptions, androidx.compose.material.icons.Icons.Outlined.Subscriptions)),
+            Triple(2, stringResource(R.string.tab_library), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryOutlined)),
+            Triple(5, stringResource(R.string.settings_title), Pair(androidx.compose.material.icons.Icons.Filled.Settings, androidx.compose.material.icons.Icons.Filled.Settings))
+        ) else listOf(
             Triple(0, stringResource(R.string.tab_home), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeOutlined)),
             Triple(1, stringResource(R.string.tab_search), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchOutlined)),
             Triple(2, stringResource(R.string.tab_library), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryOutlined))
         )
         val selectNavTab: (Int) -> Unit = { index ->
-            if (selectedTab == index) {
+            if (index == 4) {
+                navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                selectedTab = 1
+            } else if (index == 5) {
+                navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onNavigateToSettings()
+            } else if (selectedTab == index) {
                 if (currentTabScrollState.canScrollBackward) {
                     navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     scope.launch { currentTabScrollState.scrollToTop() }
@@ -1996,19 +2068,90 @@ fun HomeScreen(
             val primaryNavEntries = remember(navTabs, searchNavEntry) {
                 if (searchNavEntry != null && navTabs.size > 2) navTabs.filterNot { it.first == 1 } else navTabs
             }
+            val isOvertoneDetailChrome =
+                overtoneHomeStyle == OvertoneHomeStyle.OVERTONE &&
+                    com.ivor.ivormusic.ui.library.OvertoneDetailChromeState.isPlaylistDetailOpen
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .navBarScrub(navScrub),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (isOvertoneDetailChrome) {
+                    Box(modifier = glassNavContainerModifier) {
+                        Surface(
+                            onClick = {
+                                navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                selectedTab = 1
+                            },
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            contentColor = scheme.onSurface,
+                            modifier = Modifier.size(58.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Filled.Subscriptions,
+                                    contentDescription = "Explore",
+                                    modifier = Modifier.size(23.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (currentSong != null) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp)
+                                .height(58.dp)
+                                .then(glassNavContainerModifier)
+                                .clickable { showPlayerSheet = true }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = currentSong?.title.orEmpty(),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = currentSong?.artist.orEmpty(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (isPlaying) androidx.compose.material.icons.Icons.Filled.Close else androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                                    contentDescription = "Play or Pause",
+                                    tint = scheme.onSurface,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clickable { playerViewModel.togglePlayPause() }
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                } else {
                 Box(modifier = glassNavContainerModifier) {
                     Row(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         primaryNavEntries.forEach { (index, label, icons) ->
@@ -2020,7 +2163,7 @@ fun HomeScreen(
                                 else -> selected
                             }
                             val animatedPadding by androidx.compose.animation.core.animateDpAsState(
-                                targetValue = if (selected) 18.dp else 13.dp,
+                                targetValue = if (selected) 13.dp else 9.dp,
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                                 label = "splitDockPadding"
                             )
@@ -2113,6 +2256,7 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
                 }
             }
             }
@@ -2261,7 +2405,9 @@ fun HomeScreen(
         com.ivor.ivormusic.ui.components.ChristmasSnowOverlay(
             visible = christmasSnowEnabled,
             isDarkTheme = isDarkSurface,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(0.5f)
         )
 
         // Update available indicator. Anchored bottom-start above the floating

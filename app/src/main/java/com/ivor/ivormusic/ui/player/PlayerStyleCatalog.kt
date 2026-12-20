@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -118,6 +119,10 @@ internal val playerStyleCatalog: List<PlayerStyleInfo> = listOf(
     PlayerStyleInfo(
         PlayerStyle.VINYL, "Vinyl", "Spinning platter & tonearm deck",
         Icons.Rounded.Album, MaterialShapes.Cookie12Sided
+    ),
+    PlayerStyleInfo(
+        PlayerStyle.BLOSSOM, "Blossom", "Blooming lyrics & ambient aura",
+        Icons.Rounded.AutoAwesome, MaterialShapes.Flower
     ),
     PlayerStyleInfo(
         PlayerStyle.HERO, "Hero", "Full-bleed art, big play button",
@@ -593,6 +598,27 @@ private fun PlayerStylePreview(style: PlayerStyle, modifier: Modifier = Modifier
                         .background(soft)
                 )
             }
+
+            // Blooming lyrics center focal point with soft aura rings.
+            PlayerStyle.BLOSSOM -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(soft)
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    PreviewLine(color = line.copy(alpha = 0.45f), widthFraction = 0.5f)
+                    PreviewLine(color = art, widthFraction = 0.85f)
+                    PreviewLine(color = line.copy(alpha = 0.45f), widthFraction = 0.62f)
+                }
+            }
         }
     }
 }
@@ -635,6 +661,7 @@ internal fun playerStyleLabel(style: PlayerStyle): String = when (style) {
     PlayerStyle.DIAL -> stringResource(R.string.ps_style_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_style_hero)
     PlayerStyle.VINYL -> "Vinyl"
+    PlayerStyle.BLOSSOM -> "Blossom"
 }
 
 @Composable
@@ -649,4 +676,5 @@ internal fun playerStyleSubtitle(style: PlayerStyle): String = when (style) {
     PlayerStyle.DIAL -> stringResource(R.string.ps_sub_dial)
     PlayerStyle.HERO -> stringResource(R.string.ps_sub_hero)
     PlayerStyle.VINYL -> "Spinning platter & tonearm deck"
+    PlayerStyle.BLOSSOM -> "Blooming lyrics & ambient aura"
 }

@@ -305,6 +305,16 @@ internal fun HomeNavigationSettingsPage(
     val navigation = navPrefs.homeNavigation.collectAsState().value
     SettingsDetailScaffold(title = stringResource(R.string.sp_home_and_navigation), onBack = onBack) {
         item {
+            SettingsSection(title = "Home style") {
+                SettingsCard {
+                    com.ivor.ivormusic.ui.home.OvertoneHomeStylePrefPicker(
+                        preferences = navPrefs,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+        }
+        item {
             SettingsSection(title = stringResource(R.string.cz_section_opening)) {
                 SettingsCard {
                     val tabs = com.ivor.ivormusic.data.StartTab.entries
