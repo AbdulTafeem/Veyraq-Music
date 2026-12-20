@@ -758,7 +758,7 @@ private fun OvertoneRecommendedCard(
 }
 
 @Composable
-private fun OvertoneGradientTileCard(
+private fun OvertoneRecommendedCard(
     title: String,
     subtitle: String,
     startColor: Color,
