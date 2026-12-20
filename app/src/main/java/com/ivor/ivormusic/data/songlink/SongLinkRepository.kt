@@ -292,7 +292,7 @@ class SongLinkRepository internal constructor(private val appleToken: AppleWebTo
         private const val SERVICE_TIMEOUT_MS = 8_000L
         /** A first share may scrape the token too, which takes two reads of Apple's web player. */
         private const val APPLE_CATALOG_TIMEOUT_MS = 25_000L
-        private const val USER_AGENT = "Veyraq Android (https://github.com/Ivorisnoob/Veyraq)"
+        private const val USER_AGENT = "Veyraq Android (https://github.com/AbdulTafeem/Veyraq-Music)"
         private val client = OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)

@@ -19,7 +19,7 @@ import com.ivor.ivormusic.data.proxy.buildThroughProxy
  */
 internal object MusicBrainzGate {
     // MusicBrainz asks every app to name itself, its version and a contact.
-    private val AGENT = "Veyraq/${BuildConfig.VERSION_NAME} ( https://github.com/Ivorisnoob/Veyraq )"
+    private val AGENT = "Veyraq/${BuildConfig.VERSION_NAME} ( https://github.com/AbdulTafeem/Veyraq-Music )"
     private const val SPACING_MS = 1_100L
     /** A 503 is MusicBrainz saying "too fast"; one more try after a pause. */
     private const val BUSY_RETRY_MS = 1_600L

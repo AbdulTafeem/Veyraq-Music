@@ -401,7 +401,7 @@ class ListenBrainzRepository private constructor(private val context: Context) {
 
         // The documentation requires a User-Agent of the form
         // "Application/<version> ( contact-url )" and may block requests without one.
-        private val USER_AGENT = "Veyraq/${BuildConfig.VERSION_NAME} ( https://github.com/Ivorisnoob/Veyraq )"
+        private val USER_AGENT = "Veyraq/${BuildConfig.VERSION_NAME} ( https://github.com/AbdulTafeem/Veyraq-Music )"
         private val JSON = "application/json".toMediaType()
 
         // Plain mirror of the enabled flag, as for Last.fm: the music service

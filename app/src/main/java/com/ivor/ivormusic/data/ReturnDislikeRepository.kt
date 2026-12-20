@@ -36,7 +36,7 @@ class ReturnDislikeRepository {
     companion object {
         const val API_HOST = "returnyoutubedislikeapi.com"
         private const val API_BASE = "https://$API_HOST"
-        private const val USER_AGENT = "Veyraq Android (https://github.com/Ivorisnoob/Veyraq)"
+        private const val USER_AGENT = "Veyraq Android (https://github.com/AbdulTafeem/Veyraq-Music)"
         private val client = OkHttpClient.Builder()
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)

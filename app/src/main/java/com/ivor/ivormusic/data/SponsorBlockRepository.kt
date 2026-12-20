@@ -101,7 +101,7 @@ class SponsorBlockRepository {
         private const val TAG = "SponsorBlock"
         const val API_BASE = "https://sponsor.ajay.app"
         const val API_HOST = "sponsor.ajay.app"
-        private const val USER_AGENT = "Veyraq Android (https://github.com/Ivorisnoob/Veyraq)"
+        private const val USER_AGENT = "Veyraq Android (https://github.com/AbdulTafeem/Veyraq-Music)"
 
         /**
          * Four hex characters, which is what the API documents and what keeps

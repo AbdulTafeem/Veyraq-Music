@@ -53,7 +53,7 @@ internal class LyricsHttpClient {
         val request = Request.Builder()
             .url(builder.build().toString())
             .header("Accept", "application/json, application/xml, text/plain, */*")
-            .header("User-Agent", "Veyraq Android (https://github.com/Ivorisnoob/Veyraq)")
+            .header("User-Agent", "Veyraq Android (https://github.com/AbdulTafeem/Veyraq-Music)")
             .build()
 
         return suspendCancellableCoroutine { continuation ->
