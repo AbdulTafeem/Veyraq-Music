@@ -23,7 +23,7 @@ jobs:
   notify-star-milestone:
     # Never run in a fork: the notifications belong to this repository's owner.
     if: >-
-      github.repository == 'AbdulTafeem/Lumina'
+      github.repository == 'AbdulTafeem/Veyraq-Music'
       && github.event_name == 'watch'
       && github.event.action == 'started'
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
   # TRUSTED_ACTORS repo variable to let someone else's releases notify.
   notify-release:
     if: >-
-      github.repository == 'AbdulTafeem/Lumina'
+      github.repository == 'AbdulTafeem/Veyraq-Music'
       && github.event_name == 'release'
       && !github.event.release.prerelease
       && (github.event.release.author.login == github.repository_owner
