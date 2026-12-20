@@ -25,14 +25,14 @@ android {
 
     defaultConfig {
         applicationId = "com.ivor.ivormusic"
-        // Android 11. Anything below 33 only works because core library
+        // Android 8.0. Anything below 33 only works because core library
         // desugaring is enabled below - NewPipe Extractor calls Java 10/11
         // methods (URLEncoder.encode(String, Charset) and friends) that the
         // platform did not gain until API 33.
-        minSdk = 30
+        minSdk = 26
         targetSdk = 36
-        versionCode = 44
-        versionName = "5.8.3"
+        versionCode = 33
+        versionName = "5.5"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -96,7 +96,7 @@ android {
             // widgets, media session and sign-in state during testing.
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["appLabel"] = "Veyraq Debug"
+            manifestPlaceholders["appLabel"] = "Koda Debug"
         }
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -168,8 +168,8 @@ kotlin {
 
 // Build info available via BuildConfig
 android.defaultConfig.apply {
-    buildConfigField("String", "GITHUB_REPO", "\"AbdulTafeem/Veyraq-Releases\"")
-    buildConfigField("String", "GITHUB_USERNAME", "\"AbdulTafeem\"")
+    buildConfigField("String", "GITHUB_REPO", "\"ivorisnoob/Koda\"")
+    buildConfigField("String", "GITHUB_USERNAME", "\"ivorisnoob\"")
 }
 
 dependencies {
@@ -198,6 +198,9 @@ dependencies {
     // The GL pipeline behind ExoPlayer.setVideoEffects, which the opt-in
     // frame interpolation runs in. ExoPlayer finds it reflectively.
     implementation(libs.androidx.media3.effect)
+    // Media through the proxy: OkHttp names the destination to a SOCKS proxy
+    // instead of resolving it on the phone.
+    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.compose.material.icons.extended)
@@ -224,10 +227,16 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.security.crypto)
+    // Points the sign-in WebView at the proxy bridge.
+    implementation(libs.androidx.webkit)
     implementation(libs.kotlinx.coroutines.guava)
     // Local files may carry lyrics in ID3, Vorbis/FLAC, MP4 and other tag
     // formats. Keep that container-specific parsing out of the player.
     implementation(libs.jaudiotagger)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)

@@ -112,19 +112,19 @@ class VideoHistoryRepository(context: Context) {
             // instance's cached value here could erase the other's last play.
             val current = load().toMutableList()
             current.removeAll { it.videoId == video.videoId } // move to top on rewatch
-            current.add(0, video)
+            current.add(0, video.copy(watchedAtMs = System.currentTimeMillis(), watchedAtDayOnly = false))
             save(current.take(MAX_ENTRIES))
         }
     }
 
     /**
-     * Whether Veyraq has recorded a watch for [videoId].
+     * Whether Koda has recorded a watch for [videoId].
      *
      * The local store rather than the account's own history, deliberately:
      * this answers a feed filter and a menu row that both have to be correct
      * the instant they are drawn, and the account's list is fetched lazily by
      * whichever screen asked for it last. Signed in, the two agree for
-     * anything watched in Veyraq, which is the case the filter exists for.
+     * anything watched in Koda, which is the case the filter exists for.
      */
     fun isWatched(videoId: String?): Boolean =
         videoId != null && state.value.any { it.videoId == videoId }
@@ -147,7 +147,7 @@ class VideoHistoryRepository(context: Context) {
             }
             val current = load().toMutableList()
             current.removeAll { it.videoId == video.videoId }
-            current.add(0, video)
+            current.add(0, video.copy(watchedAtMs = System.currentTimeMillis(), watchedAtDayOnly = false))
             save(current.take(MAX_ENTRIES))
         }
     }
@@ -171,7 +171,7 @@ class VideoHistoryRepository(context: Context) {
      * from this store, and a removal that only touched the store would be
      * undone by the next refresh - the row would come back with no explanation.
      *
-     * The hidden set is what makes this mean "gone from Koda's history",
+     * The hidden set is what makes this mean "gone from Veyraq's history",
      * whichever source the entry arrived from. It deliberately does **not**
      * delete anything from youtube.com: that needs a per-item feedback token
      * off the history response, which is its own piece of work.
@@ -354,6 +354,8 @@ class VideoHistoryRepository(context: Context) {
                 put("isLive", video.isLive)
                 put("watchedProgress", video.watchedProgress ?: JSONObject.NULL)
                 put("watchProgressUpdatedAtMs", video.watchProgressUpdatedAtMs)
+                video.watchedAtMs?.let { put("watchedAtMs", it) }
+                if (video.watchedAtDayOnly) put("watchedAtDayOnly", true)
             })
         }
         prefs.edit().putString(historyKey(), array.toString()).apply()
@@ -369,6 +371,11 @@ class VideoHistoryRepository(context: Context) {
                 val obj = array.optJSONObject(i) ?: return@mapNotNull null
                 val videoId = obj.optString("videoId")
                 if (videoId.isBlank()) return@mapNotNull null
+                val progressAt = obj.optLong("watchProgressUpdatedAtMs")
+                    .takeIf { it > 0L } ?: checkpoints[videoId]?.updatedAt ?: 0L
+                // Entries saved before watch times were kept fall back to their
+                // last progress checkpoint, which was written while watching.
+                val watchedAt = obj.optLong("watchedAtMs").takeIf { it > 0L }
                 VideoItem(
                     videoId = videoId,
                     title = obj.optString("title"),
@@ -384,8 +391,9 @@ class VideoHistoryRepository(context: Context) {
                         .takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 1f) ?: checkpoints[videoId]?.let {
                             (it.positionMs.toDouble() / it.durationMs).toFloat().coerceIn(0f, 1f)
                         },
-                    watchProgressUpdatedAtMs = obj.optLong("watchProgressUpdatedAtMs")
-                        .takeIf { it > 0L } ?: checkpoints[videoId]?.updatedAt ?: 0L
+                    watchProgressUpdatedAtMs = progressAt,
+                    watchedAtMs = watchedAt ?: progressAt.takeIf { it > 0L },
+                    watchedAtDayOnly = watchedAt != null && obj.optBoolean("watchedAtDayOnly", false)
                 )
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

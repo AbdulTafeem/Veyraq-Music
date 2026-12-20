@@ -1,6 +1,8 @@
 package com.ivor.ivormusic.data
 
+import android.graphics.BitmapFactory
 import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.flac.FlacTag
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.images.ArtworkFactory
 import java.io.File
@@ -60,18 +62,75 @@ internal object DownloadedAudioMetadata {
 
         artworkFile?.takeIf { it.isFile && it.length() > 0L }?.let { cover ->
             tag.deleteArtworkField()
-            tag.setField(
-                ArtworkFactory.createArtworkFromFile(cover).apply {
-                    description = "Cover"
-                    pictureType = FRONT_COVER_PICTURE_TYPE
-                }
-            )
+            if (tag is FlacTag) {
+                // [scar November 2026] FlacTag.setField(Artwork) reads the
+                // picture's size through javax.imageio, which Android does not
+                // have: NoClassDefFoundError, and a lossless download was
+                // published with no tags at all. The picture block is built
+                // directly, with the size Android reads from the JPEG itself.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(cover.path, bounds)
+                tag.setField(
+                    tag.createArtworkField(
+                        cover.readBytes(),
+                        FRONT_COVER_PICTURE_TYPE,
+                        "image/jpeg",
+                        "Cover",
+                        bounds.outWidth.coerceAtLeast(0),
+                        bounds.outHeight.coerceAtLeast(0),
+                        24,
+                        0
+                    )
+                )
+            } else {
+                tag.setField(
+                    ArtworkFactory.createArtworkFromFile(cover).apply {
+                        description = "Cover"
+                        pictureType = FRONT_COVER_PICTURE_TYPE
+                    }
+                )
+            }
         }
 
         taggedAudio.commit()
     }
 
     private const val FRONT_COVER_PICTURE_TYPE = 3
+}
+
+/**
+ * Whether [file] is a fragmented MP4: any top-level `moof` box, the layout
+ * YouTube serves its M4A audio in and jaudiotagger cannot tag (#386). Reads
+ * only the box headers, walking from one to the next.
+ */
+internal fun isFragmentedMp4(file: File): Boolean = try {
+    java.io.RandomAccessFile(file, "r").use { raf ->
+        val length = raf.length()
+        var position = 0L
+        val header = ByteArray(16)
+        var found = false
+        while (!found && position + 8 <= length) {
+            raf.seek(position)
+            raf.readFully(header, 0, 8)
+            var size = ((header[0].toLong() and 0xFF) shl 24) or
+                ((header[1].toLong() and 0xFF) shl 16) or
+                ((header[2].toLong() and 0xFF) shl 8) or
+                (header[3].toLong() and 0xFF)
+            val type = String(header, 4, 4, Charsets.ISO_8859_1)
+            if (size == 1L && position + 16 <= length) {
+                raf.readFully(header, 8, 8)
+                size = (8 until 16).fold(0L) { acc, i -> (acc shl 8) or (header[i].toLong() and 0xFF) }
+            } else if (size == 0L) {
+                size = length - position
+            }
+            if (type == "moof") found = true
+            if (size < 8) break
+            position += size
+        }
+        found
+    }
+} catch (e: java.io.IOException) {
+    false
 }
 
 /**
@@ -85,7 +144,10 @@ internal fun createMetadataCopy(
 ): Result<File> {
     var taggedCopy: File? = null
     return runCatching {
-        File.createTempFile("koda_tagged_", ".m4a", tempDirectory).also { copy ->
+        // jaudiotagger picks its reader by extension: a lossless download is
+        // a FLAC (Vorbis comments and a picture block), not an M4A.
+        val extension = sourceAudio.extension.takeIf { it.equals("flac", ignoreCase = true) } ?: "m4a"
+        File.createTempFile("koda_tagged_", ".$extension", tempDirectory).also { copy ->
             taggedCopy = copy
             sourceAudio.copyTo(copy, overwrite = true)
             writer(copy)
@@ -127,6 +189,15 @@ internal fun LyricsResult.Success.toDownloadLyrics(): String = when (syncType) {
                     append(line.text.singleLine())
                 } else {
                     line.contentSpans.forEach { span ->
+                        append('<')
+                        append(span.timeMs.coerceAtLeast(0L).toLrcTimestamp())
+                        append('>')
+                        append(span.text.singleLine(preserveEdgeSpaces = true))
+                    }
+                    // LRC has no place for background vocals, so they follow
+                    // the line, as other players expect them.
+                    line.background.forEachIndexed { index, span ->
+                        if (index == 0 && !endsWith(' ')) append(' ')
                         append('<')
                         append(span.timeMs.coerceAtLeast(0L).toLrcTimestamp())
                         append('>')

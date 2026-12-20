@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import com.ivor.ivormusic.data.proxy.buildThroughProxy
 
 /**
  * Segment lookups against the SponsorBlock API.
@@ -37,7 +38,7 @@ class SponsorBlockRepository {
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
-        .build()
+        .buildThroughProxy()
 
     /**
      * Segments for [videoId], or an empty list for anything that goes wrong.
@@ -100,7 +101,7 @@ class SponsorBlockRepository {
         private const val TAG = "SponsorBlock"
         const val API_BASE = "https://sponsor.ajay.app"
         const val API_HOST = "sponsor.ajay.app"
-        private const val USER_AGENT = "Veyraq Android (https://github.com/AbdulTafeem/Lumina)"
+        private const val USER_AGENT = "Veyraq Android (https://github.com/Ivorisnoob/Veyraq)"
 
         /**
          * Four hex characters, which is what the API documents and what keeps

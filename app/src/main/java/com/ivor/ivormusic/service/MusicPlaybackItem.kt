@@ -32,7 +32,7 @@ internal const val EXTRA_SONG_ARTIST_IDS = "com.ivor.ivormusic.SONG_ARTIST_IDS"
 internal val MediaItem.isUpload: Boolean
     get() = mediaMetadata.extras?.getBoolean(EXTRA_MUSIC_IS_UPLOAD, false) == true
 
-/** The identity of this exact queue occurrence, when Veyraq created the item. */
+/** The identity of this exact queue occurrence, when Koda created the item. */
 internal val MediaItem.queueItemId: String?
     get() = mediaMetadata.extras?.getString(EXTRA_QUEUE_ITEM_ID)
 
@@ -40,6 +40,11 @@ internal val MediaItem.queueItemId: String?
 internal fun MediaItem.isAlbumSuccessorOf(previous: MediaItem): Boolean {
     val before = previous.mediaMetadata
     val after = mediaMetadata
+    // Streaming albums can omit track numbers and compilations change
+    // artists. Like iKoda, trust a shared release ID in playback order.
+    val fromAlbum = before.extras?.getString(EXTRA_MUSIC_ALBUM_ID)
+    val toAlbum = after.extras?.getString(EXTRA_MUSIC_ALBUM_ID)
+    if (!fromAlbum.isNullOrBlank() && !toAlbum.isNullOrBlank()) return fromAlbum == toAlbum
     val album = before.albumTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return false
     val artist = (before.albumArtist ?: before.artist)?.toString()?.trim()
         ?.takeIf { it.isNotEmpty() } ?: return false
@@ -55,11 +60,11 @@ internal fun MediaItem.isAlbumSuccessorOf(previous: MediaItem): Boolean {
  *
  * A media id is only a track identity. Playlists may contain that track more
  * than once, and replacing a queue rebuilds every occurrence with a fresh id.
- * Fall back to the media id only when neither item has Veyraq's occurrence id,
+ * Fall back to the media id only when neither item has Koda's occurrence id,
  * for legacy/raw items. Controller ingress assigns an id before insertion,
  * so external duplicate rows do not use that fallback. If only one has it,
  * treating them as equal would let an external/rebuilt item impersonate a
- * Veyraq queue occurrence merely because it names the same track.
+ * Koda queue occurrence merely because it names the same track.
  */
 internal fun MediaItem.isSameQueueItemAs(other: MediaItem): Boolean {
     return isSameQueueOccurrence(
@@ -140,7 +145,7 @@ internal fun MusicQueueItem.toPlaybackMediaItem(): MediaItem {
  *
  * The inverse of [toPlaybackMediaItem], so the service - which only ever holds
  * `MediaItem`s - can save the queue without the app's screen being alive. A
- * row from an external controller carries none of Veyraq's extras and falls back
+ * row from an external controller carries none of Koda's extras and falls back
  * to what the metadata says. Null only for a row with no media id.
  */
 internal fun MediaItem.toQueueSong(): Song? {

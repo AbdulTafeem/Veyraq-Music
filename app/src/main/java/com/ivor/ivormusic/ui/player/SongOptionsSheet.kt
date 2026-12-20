@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.NotInterested
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -108,9 +110,23 @@ fun SongOptionsSheet(
     onRemovedFromCache: () -> Unit = {},
 ) {
     var showPlaylists by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+    var sendToDevice by remember { mutableStateOf(false) }
+    // Only a YouTube song travels: a file on this device has nothing another can play.
+    val canSendToDevice = com.ivor.ivormusic.ui.cloud.rememberCanSendToDevice()
+    val sendItem = if (canSendToDevice) com.ivor.ivormusic.cloud.CloudLive.SendItem.of(song) else null
 
     if (showPlaylists) {
         SongPlaylistPicker(song = song, viewModel = viewModel, onDismiss = onDismiss)
+        return
+    }
+    if (sendToDevice && sendItem != null) {
+        com.ivor.ivormusic.ui.cloud.SendToDeviceSheet(sendItem, onDismiss = onDismiss)
+        return
+    }
+
+    if (showShare) {
+        com.ivor.ivormusic.ui.share.SongShareSheet(song = song, onDismiss = onDismiss)
         return
     }
 
@@ -175,6 +191,19 @@ fun SongOptionsSheet(
                         onDismiss()
                     }
                 )
+            }
+
+            // Koda Cloud: to another of the profile's devices, to play or open there.
+            if (sendItem != null) {
+                OptionGroup {
+                    OptionRow(
+                        icon = Icons.Rounded.Devices,
+                        title = stringResource(R.string.cloud_send_row),
+                        subtitle = stringResource(R.string.cloud_send_row_sub),
+                        trailing = OptionRowTrailing.CHEVRON,
+                        onClick = { sendToDevice = true }
+                    )
+                }
             }
 
             // The way into acting on several songs at once: this one ticked,
@@ -259,6 +288,21 @@ fun SongOptionsSheet(
                             viewModel.removeFromMusicCache(song.id, onRemovedFromCache)
                             onDismiss()
                         }
+                    )
+                }
+            }
+
+            // Sharing, as a link on whichever service the friend listens with.
+            // A device file has no link of its own, so it needs an artist to be
+            // found by elsewhere.
+            if (song.source == SongSource.YOUTUBE || (song.title.isNotBlank() && artist != null)) {
+                OptionGroup {
+                    OptionRow(
+                        icon = Icons.Rounded.Share,
+                        title = stringResource(R.string.action_share),
+                        subtitle = stringResource(R.string.song_share_options_subtitle),
+                        trailing = OptionRowTrailing.CHEVRON,
+                        onClick = { showShare = true }
                     )
                 }
             }

@@ -107,6 +107,9 @@ private val NON_EXPRESSIVE_NAV_BAR_RESERVE = 80.dp
 /** Height the collapsed music player occupies above the navigation bar. */
 private val MUSIC_PILL_RESERVE = 88.dp
 
+/** Which player an app-wide keyboard shortcut reaches. */
+private enum class KeyTarget { SHORTS, VIDEO, MUSIC }
+
 class MainActivity : ComponentActivity() {
 
     // A YouTube link shared or opened into Koda, picked up by SharedLinkHandler
@@ -121,7 +124,7 @@ class MainActivity : ComponentActivity() {
     // present on one intent.
     private var pendingExternalVideo by androidx.compose.runtime.mutableStateOf<PendingExternalVideo?>(null)
 
-    // The audio counterpart: an audio file opened with or shared into Veyraq,
+    // The audio counterpart: an audio file opened with or shared into Koda,
     // played through the music player rather than the video one.
     private var pendingExternalAudio by androidx.compose.runtime.mutableStateOf<com.ivor.ivormusic.ui.player.PendingExternalAudio?>(null)
 
@@ -144,6 +147,9 @@ class MainActivity : ComponentActivity() {
      * next tick.
      */
     private var appTimeLocked by androidx.compose.runtime.mutableStateOf(false)
+
+    /** Keyboard shortcut handlers; see [dispatchKeyEvent]. */
+    private val keyboardShortcuts = com.ivor.ivormusic.ui.keyboard.KeyboardShortcutRegistry()
     private var foregroundedAtMs = 0L
     private var appTimeTicker: kotlinx.coroutines.Job? = null
 
@@ -154,7 +160,7 @@ class MainActivity : ComponentActivity() {
         // Transaction) dereferences the starting window's surface without
         // checking it: when the window is already gone - a slow start on a
         // low-memory phone - the app dies on its first frame with a
-        // NullPointerException nothing in Veyraq can catch. Left alone, the
+        // NullPointerException nothing in Koda can catch. Left alone, the
         // system removes the splash itself and that code never runs.
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -334,7 +340,7 @@ class MainActivity : ComponentActivity() {
                     com.ivor.ivormusic.ui.components.NowPlayingState()
                 }
                 val videoListLayout by themeViewModel.videoListLayout.collectAsState()
-                // Every link Veyraq draws goes through LocalUriHandler, so this
+                // Every link Koda draws goes through LocalUriHandler, so this
                 // is the one place a YouTube URL is kept in the app rather than
                 // handed to the browser or the YouTube app. Anything the link
                 // parser cannot act on still leaves, as before.
@@ -364,7 +370,8 @@ class MainActivity : ComponentActivity() {
                     com.ivor.ivormusic.ui.video.LocalVideoListLayout provides videoListLayout,
                     androidx.compose.ui.platform.LocalUriHandler provides inAppUriHandler,
                     com.ivor.ivormusic.ui.theme.LocalDrawBesideCutout provides drawBesideCutout,
-                    com.ivor.ivormusic.ui.components.LocalNowPlaying provides nowPlayingState
+                    com.ivor.ivormusic.ui.components.LocalNowPlaying provides nowPlayingState,
+                    com.ivor.ivormusic.ui.keyboard.LocalKeyboardShortcuts provides keyboardShortcuts
                 ) {
                 Box(
                     modifier = Modifier
@@ -589,6 +596,35 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * Keyboard shortcuts, for a tablet with a keyboard or Koda on a computer.
+     * Every press is offered to the screens' handlers before the views see it,
+     * except while text is being typed: then Space is a space and the arrows move
+     * the cursor. Open sheets and dialogs are windows of their own and never
+     * reach here, so their text fields are safe too.
+     */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (!isTypingText() && keyboardShortcuts.dispatch(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Whether a text field has the keyboard. Compose answers through its view. */
+    private fun isTypingText(): Boolean {
+        if (currentFocus?.onCheckIsTextEditor() == true) return true
+        val inputMethods = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        return inputMethods?.isAcceptingText == true
+    }
+
+    /** The list the system shows for Meta + /, so the shortcuts can be found. */
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<android.view.KeyboardShortcutGroup>,
+        menu: android.view.Menu?,
+        deviceId: Int
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += com.ivor.ivormusic.ui.keyboard.keyboardShortcutGroups(this)
+    }
+
+    /**
      * Daily time limit bookkeeping. STARTED is the whole definition of
      * "using Veyraq" here: foregrounded, on screen, in front of the user.
      * PiP counts as background - the video is a floating window, not app use.
@@ -665,7 +701,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A link shared into Veyraq while it was already running is delivered here
+     * A link shared into Koda while it was already running is delivered here
      * rather than through a fresh onCreate, thanks to singleTop.
      */
     override fun onNewIntent(intent: Intent) {
@@ -681,6 +717,12 @@ class MainActivity : ComponentActivity() {
      */
     private fun takeSharedLink(intent: Intent?) {
         if (intent == null) return
+        // Something another device of the Koda Cloud account sent, from its notification.
+        com.ivor.ivormusic.cloud.CloudSentNotice.read(intent)?.let { (item, from) ->
+            neutralize(intent)
+            com.ivor.ivormusic.cloud.CloudLive.openFromNotice(item, from)
+            return
+        }
         // A launcher shortcut (ModeShortcuts): open in music or video mode.
         when (intent.action) {
             com.ivor.ivormusic.util.ModeShortcuts.ACTION_OPEN_MUSIC,
@@ -741,7 +783,7 @@ class MainActivity : ComponentActivity() {
         pendingSharedLink = PendingSharedLink(text, ++sharedLinkCounter)
     }
 
-    /** A YouTube link tapped inside Veyraq, opened through the shared-link path. */
+    /** A YouTube link tapped inside Koda, opened through the shared-link path. */
     private fun openLinkInApp(url: String) {
         pendingSharedLink = PendingSharedLink(url, ++sharedLinkCounter, fromApp = true)
     }
@@ -968,6 +1010,9 @@ fun MusicApp(
     // both read this one view model. Any screen opens the shelf through
     // LocalRecapLauncher, provided around the NavHost below.
     val recapViewModel: com.ivor.ivormusic.ui.recap.RecapViewModel = viewModel()
+    // Recap takes the covers of songs found by scanning folders from the library.
+    val librarySongs by homeViewModel.songs.collectAsState()
+    LaunchedEffect(librarySongs) { recapViewModel.useLibrary(librarySongs) }
     val openRecap: () -> Unit = remember(navController) {
         { navController.navigate("recap") { launchSingleTop = true } }
     }
@@ -1203,6 +1248,7 @@ fun MusicApp(
     val isVideoPlaying by videoPlayerViewModel.isPlaying.collectAsState()
     val isShortsPlaying by shortsPlayerViewModel.isPlaying.collectAsState()
     val pendingSongDownload by playerViewModel.pendingSongDownload.collectAsState()
+    val pendingSongDeletion by playerViewModel.pendingSongDeletion.collectAsState()
     androidx.compose.runtime.LaunchedEffect(isMusicPlaying) {
         if (isMusicPlaying) {
             videoPlayerViewModel.pause()
@@ -1310,6 +1356,61 @@ fun MusicApp(
         )
     }
 
+    // The app-wide playback keys. They reach whichever player is in front: an
+    // open Shorts feed, then an open video or music player, then whichever one
+    // is playing, then whichever one has something loaded. The video page adds
+    // its own keys on top while it is open (VideoPlayerContent).
+    val isMusicExpandedForKeys by playerViewModel.isPlayerExpanded.collectAsState()
+    val keyAudio = remember(context) {
+        context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+    }
+    com.ivor.ivormusic.ui.keyboard.KeyboardShortcutHandler(enabled = !isInPipMode) { press ->
+        val shortcut = com.ivor.ivormusic.ui.keyboard.appShortcutFor(press) ?: return@KeyboardShortcutHandler false
+        if (press.repeat && !shortcut.repeats) return@KeyboardShortcutHandler true
+        if (shortcut is com.ivor.ivormusic.ui.keyboard.Shortcut.Volume) {
+            // The device's media level, the one the hardware keys move: there is
+            // no app volume (util/MediaVolume.kt). The system panel shows it.
+            keyAudio.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                if (shortcut.up) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+                android.media.AudioManager.FLAG_SHOW_UI
+            )
+            return@KeyboardShortcutHandler true
+        }
+        val target = when {
+            isShortsOpen -> KeyTarget.SHORTS
+            overlayVideo != null && isVideoOverlayExpanded -> KeyTarget.VIDEO
+            isMusicExpandedForKeys && playingSong != null -> KeyTarget.MUSIC
+            isVideoPlaying && overlayVideo != null -> KeyTarget.VIDEO
+            playingSong != null -> KeyTarget.MUSIC
+            overlayVideo != null -> KeyTarget.VIDEO
+            else -> return@KeyboardShortcutHandler false
+        }
+        when (target) {
+            KeyTarget.SHORTS -> when (shortcut) {
+                // A swipe feed: Space pauses it, and its pages turn by swiping.
+                com.ivor.ivormusic.ui.keyboard.Shortcut.PlayPause -> shortsPlayerViewModel.togglePlayPause()
+                else -> return@KeyboardShortcutHandler false
+            }
+            KeyTarget.VIDEO -> when (shortcut) {
+                com.ivor.ivormusic.ui.keyboard.Shortcut.PlayPause -> videoPlayerViewModel.togglePlayPause()
+                com.ivor.ivormusic.ui.keyboard.Shortcut.Next ->
+                    videoPlayerViewModel.playNextOrRelated(expand = isVideoOverlayExpanded)
+                com.ivor.ivormusic.ui.keyboard.Shortcut.Previous -> videoPlayerViewModel.playPreviousOrRestart()
+                is com.ivor.ivormusic.ui.keyboard.Shortcut.Seek -> videoPlayerViewModel.seekBy(shortcut.deltaMs)
+                else -> return@KeyboardShortcutHandler false
+            }
+            KeyTarget.MUSIC -> when (shortcut) {
+                com.ivor.ivormusic.ui.keyboard.Shortcut.PlayPause -> playerViewModel.togglePlayPause()
+                com.ivor.ivormusic.ui.keyboard.Shortcut.Next -> playerViewModel.skipToNext()
+                com.ivor.ivormusic.ui.keyboard.Shortcut.Previous -> playerViewModel.skipToPrevious()
+                is com.ivor.ivormusic.ui.keyboard.Shortcut.Seek -> playerViewModel.seekBy(shortcut.deltaMs)
+                else -> return@KeyboardShortcutHandler false
+            }
+        }
+        true
+    }
+
     // Keep the ViewModel's PiP flag current so it can suppress auto-play
     // (advancing to the next video while in PiP means the user returns to
     // a video they did not put there).
@@ -1335,6 +1436,19 @@ fun MusicApp(
             }
         },
         onOpenChannel = openChannel
+    )
+
+    // An album, playlist or artist another device of the Koda Cloud account sent to open here.
+    com.ivor.ivormusic.ui.cloud.SentItemHandler(
+        enabled = onboardingCompleted && !isInPipMode,
+        homeViewModel = homeViewModel,
+        onNavigateHome = {
+            navController.navigate("home") {
+                popUpTo("home") { inclusive = false }
+                launchSingleTop = true
+            }
+        },
+        onOpenChannel = openChannel,
     )
 
     com.ivor.ivormusic.ui.video.ExternalVideoHandler(
@@ -1452,6 +1566,7 @@ fun MusicApp(
                     }
                 }
                 HomeScreen(
+                    recapViewModel = recapViewModel,
                     compactVideoHome = compactVideoHome,
                     // Off while a player covers the feed. The feed under the
                     // overlay is never paused and its cards still read as on
@@ -1986,6 +2101,9 @@ fun MusicApp(
         // Opened from the player's menu or a lyric line in any player style,
         // and drawn the same whichever one it came from.
         com.ivor.ivormusic.ui.lyricsshare.LyricsShareOverlay(viewModel = playerViewModel)
+        // The custom player layout editor, opened from the player's menu or
+        // Settings; above both players so it can preview the one it edits.
+        com.ivor.ivormusic.ui.playerlayout.PlayerLayoutEditorOverlay(viewModel = playerViewModel)
         // A recap's story owns the window while it is open, as Standby does.
         com.ivor.ivormusic.ui.recap.RecapStoryOverlay(
             viewModel = recapViewModel,
@@ -2004,6 +2122,24 @@ fun MusicApp(
                 onDismiss = playerViewModel::dismissPendingSongDownload
             )
         }
+        // Deleting a download asks first, from the same places (#399).
+        pendingSongDeletion?.let { song ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = playerViewModel::dismissPendingSongDeletion,
+                title = { Text(stringResource(R.string.delete_download_title)) },
+                text = { Text(stringResource(R.string.delete_download_body, song.title)) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = playerViewModel::confirmPendingSongDeletion) {
+                        Text(stringResource(R.string.action_delete))
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = playerViewModel::dismissPendingSongDeletion) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
 
         // Undo for "don't recommend", and word of a song that could not be
         // played, app-wide and last in the stack.
@@ -2017,6 +2153,7 @@ fun MusicApp(
         // messages share it so the two can never draw over each other.
         AppSnackbarHost(
             playbackFailures = playerViewModel.playbackFailures,
+            onPlaySent = { sent -> sent.toSong()?.let(playerViewModel::playSong) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -2090,6 +2227,8 @@ fun MusicApp(
 @Composable
 private fun AppSnackbarHost(
     playbackFailures: kotlinx.coroutines.flow.Flow<PlayerViewModel.PlaybackFailure>,
+    /** Plays a song another device of the Koda Cloud account sent to open here. */
+    onPlaySent: (com.ivor.ivormusic.cloud.CloudLive.SendItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -2155,6 +2294,21 @@ private fun AppSnackbarHost(
                 withDismissAction = false,
                 duration = SnackbarDuration.Short,
             )
+        }
+    }
+
+    // A song another device sent to open: offered, never started by itself.
+    LaunchedEffect(Unit) {
+        com.ivor.ivormusic.cloud.CloudLive.sentSongs.collectLatest { sent ->
+            val message = sent.from?.let { context.getString(R.string.cloud_sent_from, it, sent.item.title) }
+                ?: context.getString(R.string.cloud_sent_from_unknown, sent.item.title)
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = context.getString(R.string.cloud_sent_play),
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) onPlaySent(sent.item)
         }
     }
 

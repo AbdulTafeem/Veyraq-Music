@@ -6,8 +6,21 @@ import coil.ImageLoaderFactory
 import com.ivor.ivormusic.data.CrashReporter
 import com.ivor.ivormusic.data.LocalVideoThumbnail
 import com.ivor.ivormusic.data.LocalVideoThumbnailFetcher
+import com.ivor.ivormusic.data.proxy.KodaProxy
+import com.ivor.ivormusic.data.proxy.buildThroughProxy
+import okhttp3.OkHttpClient
 
 class IvorMusicApplication : Application(), ImageLoaderFactory {
+
+    /**
+     * The proxy goes in before anything else runs, content providers
+     * included: every OkHttp client copies the process's proxy selector when
+     * it is built, so this is the one moment that catches them all.
+     */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        KodaProxy.install(base)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -25,6 +38,49 @@ class IvorMusicApplication : Application(), ImageLoaderFactory {
         // and every failure stays contained so a missing Discord install
         // cannot reach startup.
         com.ivor.ivormusic.presence.DiscordPresenceManager.start(this)
+        // Keep offline: albums and playlists whose songs this device keeps
+        // downloaded, songs added later included, marked here or (with Koda
+        // Cloud) on another device. Before Koda Cloud, which hands it marks.
+        com.ivor.ivormusic.data.OfflineKeeper.start(this)
+        // Koda Cloud: nothing happens until the active profile has an account,
+        // and a build without the native client says so in Settings instead.
+        com.ivor.ivormusic.cloud.KodaCloud.start(this)
+        // Its live connection (other devices on now, remote control, Play
+        // here) runs while Koda is on screen or playing.
+        com.ivor.ivormusic.cloud.CloudLive.start(this)
+        // A new proxy is a new address to YouTube: stream addresses resolved
+        // under the old one may be refused, and an open live connection keeps
+        // going the old way until it is replaced.
+        KodaProxy.addRouteListener {
+            com.ivor.ivormusic.data.VideoStreamResolutionCache.dropResolved()
+            com.ivor.ivormusic.cloud.CloudLive.routeChanged()
+        }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            /** Activities between onStart and onStop: above zero, Koda is on screen. */
+            private var visible = 0
+
+            override fun onActivityStarted(activity: android.app.Activity) {
+                com.ivor.ivormusic.cloud.KodaCloud.becameActive()
+                if (visible++ == 0) {
+                    com.ivor.ivormusic.cloud.CloudLive.foregroundChanged(true)
+                }
+            }
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {}
+            override fun onActivityResumed(activity: android.app.Activity) {}
+            override fun onActivityPaused(activity: android.app.Activity) {}
+            override fun onActivityStopped(activity: android.app.Activity) {
+                visible = (visible - 1).coerceAtLeast(0)
+                if (visible == 0) {
+                    com.ivor.ivormusic.cloud.CloudLive.foregroundChanged(false)
+                    // The launcher icon is only swapped once Koda is off
+                    // screen; a rotation stops the activity too, and is not that.
+                    if (!activity.isChangingConfigurations) {
+                    }
+                }
+            }
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
+            override fun onActivityDestroyed(activity: android.app.Activity) {}
+        })
     }
 
     /**
@@ -37,12 +93,18 @@ class IvorMusicApplication : Application(), ImageLoaderFactory {
      * The only component added is the device-video frame fetcher, which is
      * keyed on its own [LocalVideoThumbnail] model and so cannot affect any
      * other image: every existing request still resolves exactly as it did.
+     * Its client is Coil's own default, built through the proxy routing.
      */
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
+            .okHttpClient { OkHttpClient.Builder().buildThroughProxy() }
             .components {
                 add(LocalVideoThumbnailFetcher.Factory(this@IvorMusicApplication))
                 add(LocalVideoThumbnailFetcher.ThumbnailKeyer())
+                // Device songs' cover URIs only, opened as Coil would open them,
+                // falling back to the picture inside the files when Android's
+                // media library has none. Any other image resolves as before.
+                add(com.ivor.ivormusic.data.LocalArtworkFetcher.Factory(this@IvorMusicApplication))
             }
             .build()
 }

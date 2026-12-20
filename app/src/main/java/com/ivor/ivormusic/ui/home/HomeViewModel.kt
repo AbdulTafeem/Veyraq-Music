@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import com.ivor.ivormusic.data.withLibraryCovers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.launch
 
@@ -195,7 +196,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val spotifyPlaylistSource = com.ivor.ivormusic.data.SpotifyPlaylistSource()
 
-    /** The songs a Spotify link names, or null when it cannot be read (private, removed, offline). */
+    /**
+     * What the Spotify link in [text] names. A `spotify.link` short link, the
+     * kind Spotify's own share button hands out, is followed to find out.
+     * Null when the text names nothing Koda opens, or the short link led
+     * nowhere.
+     */
+    suspend fun resolveSpotifyLink(text: String): com.ivor.ivormusic.data.SpotifyRef? {
+        com.ivor.ivormusic.data.SpotifyLinks.parse(text)?.let { return it }
+        val short = com.ivor.ivormusic.data.SpotifyLinks.shortLink(text) ?: return null
+        return try {
+            spotifyPlaylistSource.follow(short)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            KLog.w("HomeViewModel", "Spotify short link could not be followed", e)
+            null
+        }
+    }
+
+    /**
+     * The songs a Spotify link names, or null when it cannot be read (private,
+     * removed, offline). A playlist comes whole where Spotify's web player
+     * gives it, past the 100 songs its embed page stops at.
+     */
     suspend fun loadSpotifyCollection(ref: com.ivor.ivormusic.data.SpotifyRef): com.ivor.ivormusic.data.SpotifyCollection? =
         try {
             spotifyPlaylistSource.load(ref)
@@ -224,8 +248,113 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             null
         }
 
+    /**
+     * The YouTube Music song MusicBrainz files under this track's own Spotify
+     * link, or null when it files none. Slow (MusicBrainz takes one request a
+     * second), so the import asks this only for songs no search found.
+     */
+    suspend fun matchSpotifyTrackByLink(track: com.ivor.ivormusic.data.SpotifyTrack): Song? {
+        val id = track.id ?: return null
+        return try {
+            val (music, _) = com.ivor.ivormusic.data.SpotifyMusicBrainz.songs(com.ivor.ivormusic.data.SpotifyRef("track", id))
+            music.firstOrNull()?.let { youtubeRepository.getSongsByIds(listOf(it)).firstOrNull() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Where a shared Spotify link goes once it has been looked up. */
+    sealed interface SpotifyOpening {
+        data class Play(val song: Song) : SpotifyOpening
+        data class Page(val item: PlaylistDisplayItem) : SpotifyOpening
+        /** The import screen, for a playlist or an album YouTube Music doesn't have whole. */
+        data class Import(val link: String) : SpotifyOpening
+        data class NotFound(val track: com.ivor.ivormusic.data.SpotifyTrack) : SpotifyOpening
+        data object Unreadable : SpotifyOpening
+    }
+
+    /**
+     * Finds what a Spotify link names on YouTube Music, as iKoda does:
+     *
+     * - A song: the YouTube Music song MusicBrainz files under the link, else
+     *   an exact match by title, artist and length, else the music video
+     *   MusicBrainz files, else nothing - a guess plays the wrong recording.
+     * - An album: the release MusicBrainz files under the link, by its
+     *   YouTube Music audio playlist, else an album of the same name by the
+     *   same artist; otherwise its songs go to the import screen.
+     * - A playlist: the import screen, which reads it whole.
+     */
+    suspend fun openSpotify(ref: com.ivor.ivormusic.data.SpotifyRef): SpotifyOpening = when (ref.kind) {
+        "track" -> openSpotifyTrack(ref)
+        "album" -> openSpotifyAlbum(ref)
+        else -> SpotifyOpening.Import(ref.url)
+    }
+
+    private suspend fun openSpotifyTrack(ref: com.ivor.ivormusic.data.SpotifyRef): SpotifyOpening = kotlinx.coroutines.coroutineScope {
+        val page = async {
+            try {
+                spotifyPlaylistSource.track(ref)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                KLog.w("HomeViewModel", "Spotify song page could not be read", e)
+                null
+            }
+        }
+        val (music, videos) = com.ivor.ivormusic.data.SpotifyMusicBrainz.songs(ref)
+        songById(music.firstOrNull())?.let {
+            page.cancel()
+            return@coroutineScope SpotifyOpening.Play(it)
+        }
+        val track = page.await()
+        if (track != null) {
+            matchSpotifyTrack(track)?.let { return@coroutineScope SpotifyOpening.Play(it) }
+        }
+        songById(videos.firstOrNull())?.let { return@coroutineScope SpotifyOpening.Play(it) }
+        if (track != null) SpotifyOpening.NotFound(track) else SpotifyOpening.Unreadable
+    }
+
+    private suspend fun songById(videoId: String?): Song? {
+        videoId ?: return null
+        return try {
+            youtubeRepository.getSongsByIds(listOf(videoId)).firstOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun openSpotifyAlbum(ref: com.ivor.ivormusic.data.SpotifyRef): SpotifyOpening = kotlinx.coroutines.coroutineScope {
+        val songs = async { loadSpotifyCollection(ref) }
+        com.ivor.ivormusic.data.SpotifyMusicBrainz.albumPlaylist(ref)
+            ?.let { resolvePlaylistPageFromLink(it) }
+            ?.let {
+                songs.cancel()
+                return@coroutineScope SpotifyOpening.Page(it.toDisplayItem())
+            }
+        val album = songs.await() ?: return@coroutineScope SpotifyOpening.Import(ref.url)
+        val results = try {
+            youtubeRepository.searchAlbums(listOfNotNull(album.name, album.owner).joinToString(" "))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+        com.ivor.ivormusic.data.SpotifyMatcher.pickAlbum(album.name, album.owner, results)
+            ?.let { SpotifyOpening.Page(it) }
+            ?: SpotifyOpening.Import(ref.url)
+    }
+
     fun requestPlaylistPage(info: PlaylistPageInfo) {
         _pendingPlaylistPage.value = info.toDisplayItem()
+    }
+
+    /** Opens a page already known as a list item: an album or playlist another device sent. */
+    fun requestPlaylistPage(item: PlaylistDisplayItem) {
+        _pendingPlaylistPage.value = item
     }
 
     fun consumePlaylistPageRequest() {
@@ -323,7 +452,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val savedPlaylistsRepository =
         com.ivor.ivormusic.data.SavedPlaylistsRepository(application)
 
-    // Playlists the user told Veyraq not to show them. Process-wide, because the
+    // Playlists the user told Koda not to show them. Process-wide, because the
     // Library grid, Spotlight's shelves and the player's add-to-playlist sheet
     // are three ViewModels holding three sets of repositories.
     private val hiddenPlaylistsRepository =
@@ -580,7 +709,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Playlists the user told Veyraq not to show, for the management sheet. */
+    /** Playlists the user told Koda not to show, for the management sheet. */
     val hiddenPlaylists: StateFlow<List<com.ivor.ivormusic.data.HiddenPlaylist>> =
         hiddenPlaylistsRepository.hiddenPlaylists
 
@@ -588,7 +717,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         hiddenPlaylistsRepository.isHidden(playlistId)
 
     /**
-     * Stop showing [playlist] in Veyraq. Local only - nothing is unsubscribed,
+     * Stop showing [playlist] in Koda. Local only - nothing is unsubscribed,
      * unfollowed or deleted, and the playlist is still reachable by link or
      * search. Synchronous, because the row has to leave in the frame it was
      * dismissed in.
@@ -746,6 +875,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _speedDial = MutableStateFlow<List<Song>>(emptyList())
     val speedDial: StateFlow<List<Song>> = _speedDial.asStateFlow()
 
+    /** Spotlight's week card: the last seven days of listening, see [weekListeningFrom]. */
+    private val _weekListening = MutableStateFlow<WeekListening?>(null)
+    val weekListening: StateFlow<WeekListening?> = _weekListening.asStateFlow()
+
     // Plays per song id, for the Library's "Most played" sort. Derived from the
     // same history read as the recents rail rather than a second file load.
     private val _playCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -897,9 +1030,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshRecentlyPlayed(limit: Int = 15): kotlinx.coroutines.Job =
         viewModelScope.launch {
+            // Songs found by the folder scan keep no cover in history, so it comes from the library.
             val history = statsRepository.loadHistory() // newest first
+                .withLibraryCovers(com.ivor.ivormusic.data.libraryCovers(_songs.value))
             _playCounts.value = history.groupingBy { it.songId }.eachCount()
             _recentAlbums.value = recentAlbumsFrom(history)
+            _weekListening.value = weekListeningFrom(history, System.currentTimeMillis())
             val artists = topArtistsFrom(history, System.currentTimeMillis())
             if (artists != _topArtists.value || _artistPhotos.value.isEmpty()) {
                 _topArtists.value = artists
@@ -2688,7 +2824,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val alreadyPresent = resolved.count { localSubscriptionsRepository.isSubscribed(it.channelId) }
                 val added = localSubscriptionsRepository.importAll(resolved)
 
-                // Groups come from Veyraq's own export, or from the feed groups
+                // Groups come from Koda's own export, or from the feed groups
                 // inside a NewPipe-family backup - never from the JSON export,
                 // which has never carried them.
                 imported.groups.forEach { group ->
@@ -2792,7 +2928,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Writes the local subscriptions to [uri] in the NewPipe-compatible shape,
      * so the file imports cleanly into NewPipe, PipePipe and Tubular as well
-     * as back into Veyraq.
+     * as back into Koda.
      */
     fun exportSubscriptions(uri: android.net.Uri, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -3622,6 +3758,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         videoSearchCache.clear()
         videoPlaylistSearchCache.clear()
         channelSearchCache.clear()
+        // Signed in, YouTube Music mixes the account's own past searches in.
+        suggestionCache.clear()
+    }
+
+    // Suggestions per mode and typed text. Backspacing over a word asks for
+    // texts already seen, so those come back at once instead of over the
+    // network again. Only answers with something in them are kept: an empty
+    // one is as likely a dropped connection as a real "nothing".
+    private val suggestionCache = object : LinkedHashMap<String, com.ivor.ivormusic.data.SearchSuggestions>(64, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, com.ivor.ivormusic.data.SearchSuggestions>?
+        ): Boolean = size > 64
+    }
+
+    /** What YouTube Music (or, in video mode, YouTube) suggests for a partly typed [query]. */
+    suspend fun searchSuggestions(query: String, videoMode: Boolean): com.ivor.ivormusic.data.SearchSuggestions {
+        if (query.isBlank()) return com.ivor.ivormusic.data.SearchSuggestions()
+        val key = searchKey(query, if (videoMode) "video" else "music")
+        suggestionCache[key]?.let { return it }
+        val answer = try {
+            if (videoMode) {
+                com.ivor.ivormusic.data.SearchSuggestions(queries = youtubeRepository.videoSearchSuggestions(query))
+            } else {
+                youtubeRepository.musicSearchSuggestions(query)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.ivor.ivormusic.data.SearchSuggestions()
+        }
+        if (!answer.isEmpty) suggestionCache[key] = answer
+        return answer
     }
 
     suspend fun searchYouTube(query: String): List<Song> {
@@ -4283,7 +4451,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Empty Veyraq's watch history.
+     * Empty Koda's watch history.
      *
      * Local only, and the confirmation dialog says so: deleting the account's
      * history needs YouTube's own per-item tokens, and a control that silently
@@ -4335,7 +4503,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 } else if (historyPagination.complete(request, page.continuation)) {
                     // The history screen keys rows by video id, so every page is
                     // deduplicated, including the first.
-                    val visible = videoHistoryRepository.withoutRemoved(page.videos)
+                    val visible = com.ivor.ivormusic.data.withLocalWatchTimes(
+                        videoHistoryRepository.withoutRemoved(page.videos),
+                        videoHistoryRepository.history.value
+                    )
                     _historyVideos.value = if (request.continuation == null) {
                         visible.ifEmpty { videoHistoryRepository.getHistory() }
                             .distinctBy { it.videoId }
@@ -5044,6 +5215,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // Plays per day for the last 7 days, keyed "M/d" (see StatsRepository.getDailyPlays)
     private val _dailyPlays = MutableStateFlow<Map<String, Int>>(emptyMap())
     val dailyPlays: StateFlow<Map<String, Int>> = _dailyPlays.asStateFlow()
+
+    // Recently played albums and artist pictures redraw once the library's covers arrive
+    // or change, since history holds none for songs found by the folder scan.
+    // Here, after statsRepository, so the first change never meets it uninitialised.
+    init {
+        viewModelScope.launch {
+            _songs.map { com.ivor.ivormusic.data.libraryCovers(it) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { refreshRecentlyPlayed() }
+        }
+    }
 
     fun refreshStats() {
         viewModelScope.launch {

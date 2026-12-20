@@ -224,7 +224,10 @@ object AudioProfiler {
                 songId = songId,
                 durationMs = measuredDurationMs,
                 leadInSilenceMs = leadInSilence(head.envelope),
-                tailFadeMs = tailFadeLength(tail.envelope),
+                tailFadeMs = maxOf(
+                    tailFadeLength(tail.envelope),
+                    sustainedFadeMs(tail.envelope, WINDOW_MS, SILENCE_RMS)
+                ),
                 endsAbruptly = endsAbruptly(tail.envelope),
                 outroLeadMs = rawOutroLead,
                 bpm = rhythm.bpm,
@@ -855,7 +858,7 @@ object AudioProfiler {
      * chunks and seeks rarely, and a cache hit costs a file handle rather than
      * a request.
      */
-    private class CacheBackedDataSource(
+    internal class CacheBackedDataSource(
         private val factory: CacheDataSource.Factory,
         private val uri: android.net.Uri,
         private val cacheKey: String,

@@ -28,15 +28,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Interests
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RadioButtonChecked
-import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -127,6 +128,10 @@ internal val playerStyleCatalog: List<PlayerStyleInfo> = listOf(
     PlayerStyleInfo(
         PlayerStyle.HERO, "Hero", "Full-bleed art, big play button",
         Icons.Rounded.Landscape, MaterialShapes.Arch
+    ),
+    PlayerStyleInfo(
+        PlayerStyle.CUSTOM, "Custom", "A player you lay out yourself",
+        Icons.Rounded.DashboardCustomize, MaterialShapes.Puffy
     )
 )
 
@@ -561,62 +566,62 @@ private fun PlayerStylePreview(style: PlayerStyle, modifier: Modifier = Modifier
                 }
             }
 
-            // Spinning vinyl platter with center label + floating glass transport pill.
-            PlayerStyle.VINYL -> Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize(0.42f)
-                            .clip(CircleShape)
-                            .background(art),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(3.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.86f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(soft)
-                )
-            }
-
-            // Blooming lyrics center focal point with soft aura rings.
-            PlayerStyle.BLOSSOM -> Box(
-                modifier = Modifier.fillMaxSize(),
+            // Pieces placed off the usual grid, one of them lifted as if
+            // being dragged into place.
+            PlayerStyle.VINYL -> Box(
+                modifier = Modifier.fillMaxSize().clip(CircleShape).background(art),
                 contentAlignment = Alignment.Center
             ) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface))
+            }
+            PlayerStyle.BLOSSOM -> Box(
+                modifier = Modifier.fillMaxSize().clip(CircleShape).background(soft),
+                contentAlignment = Alignment.Center
+            ) {
+                PreviewLine(color = art, widthFraction = 0.7f)
+            }
+
+            PlayerStyle.CUSTOM -> Box(modifier = Modifier.fillMaxSize()) {
+                PreviewPolygon(
+                    polygon = MaterialShapes.Puffy,
+                    color = art,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxHeight(0.62f)
+                        .aspectRatio(1f)
+                )
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
+                        .align(Alignment.TopEnd)
+                        .fillMaxWidth(0.34f)
+                        .fillMaxHeight(0.28f)
+                        .rotate(8f)
+                        .clip(RoundedCornerShape(5.dp))
                         .background(soft)
+                        .border(1.5.dp, art, RoundedCornerShape(5.dp))
                 )
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    PreviewLine(color = line.copy(alpha = 0.45f), widthFraction = 0.5f)
-                    PreviewLine(color = art, widthFraction = 0.85f)
-                    PreviewLine(color = line.copy(alpha = 0.45f), widthFraction = 0.62f)
+                    PreviewLine(color = line, widthFraction = 0.55f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(art)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(soft)
+                        )
+                    }
                 }
             }
         }
@@ -662,6 +667,7 @@ internal fun playerStyleLabel(style: PlayerStyle): String = when (style) {
     PlayerStyle.HERO -> stringResource(R.string.ps_style_hero)
     PlayerStyle.VINYL -> "Vinyl"
     PlayerStyle.BLOSSOM -> "Blossom"
+    PlayerStyle.CUSTOM -> stringResource(R.string.ps_style_custom)
 }
 
 @Composable
@@ -677,4 +683,5 @@ internal fun playerStyleSubtitle(style: PlayerStyle): String = when (style) {
     PlayerStyle.HERO -> stringResource(R.string.ps_sub_hero)
     PlayerStyle.VINYL -> "Spinning platter & tonearm deck"
     PlayerStyle.BLOSSOM -> "Blooming lyrics & ambient aura"
+    PlayerStyle.CUSTOM -> stringResource(R.string.ps_sub_custom)
 }

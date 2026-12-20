@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
@@ -176,7 +177,7 @@ fun VideoOptionsSheet(
      */
     onRemoveFromHistory: (() -> Unit)? = null,
     /**
-     * Flip whether Veyraq counts this video as watched.
+     * Flip whether Koda counts this video as watched.
      *
      * Offered only where [onRemoveFromHistory] is not, and that is a rule
      * rather than a coincidence: on a feed this answers "I have seen this one"
@@ -187,7 +188,7 @@ fun VideoOptionsSheet(
      * grows, which matters on a surface with a silent height ceiling.
      */
     onToggleWatched: (() -> Unit)? = null,
-    /** Whether Veyraq currently counts this video as watched. */
+    /** Whether Koda currently counts this video as watched. */
     isWatched: Boolean = false,
     /**
      * True when there is no YouTube session, which changes what the Watch later
@@ -214,6 +215,23 @@ fun VideoOptionsSheet(
      */
     onOpenChannel: (() -> Unit)? = null
 ) {
+    // Send to device replaces this sheet with its own, as the playlist picker does in the music one.
+    var sendToDevice by remember { mutableStateOf(false) }
+    val canSendToDevice = com.ivor.ivormusic.ui.cloud.rememberCanSendToDevice()
+    if (sendToDevice) {
+        com.ivor.ivormusic.ui.cloud.SendToDeviceSheet(
+            com.ivor.ivormusic.cloud.CloudLive.SendItem(
+                kind = "video",
+                youtubeId = video.videoId,
+                title = video.title,
+                artist = video.channelName,
+                artworkUrl = video.thumbnailUrl,
+                durationMs = video.duration * 1000,
+            ),
+            onDismiss = onDismiss,
+        )
+        return
+    }
     // Open fully expanded: in the half-expanded state the picker's list and the
     // sheet's drag-to-expand fight over scroll gestures, which reads as janky
     // scrolling.
@@ -345,6 +363,9 @@ fun VideoOptionsSheet(
             when (current) {
                 OptionsPane.ACTIONS -> ActionsPane(
                     video = video,
+                    onSendToDevice = if (canSendToDevice && !video.isLive) {
+                        { sendToDevice = true }
+                    } else null,
                     isSignedOut = isSignedOut,
                     watchLaterState = rowState(WATCH_LATER_ID),
                     playNextState = rowState(ENQUEUE_NEXT_ROW),
@@ -439,7 +460,9 @@ private fun ActionsPane(
     onToggleWatched: (() -> Unit)? = null,
     isWatched: Boolean = false,
     onRemoveFromHistory: (() -> Unit)?,
-    onOpenChannel: (() -> Unit)?
+    onOpenChannel: (() -> Unit)?,
+    /** Koda Cloud's Send to device; null hides the row. */
+    onSendToDevice: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -452,7 +475,7 @@ private fun ActionsPane(
     // download that is not already on the phone, no watch URL to share, no
     // channel to open. What a local file has instead is the hand-off, which is
     // also how it gets renamed, moved or deleted - jobs a file manager already
-    // does properly and Veyraq deliberately does not do at all.
+    // does properly and Koda deliberately does not do at all.
     val isDeviceVideo = LocalVideo.isDeviceVideoId(video.videoId)
     val deviceUri = remember(video.videoId) { LocalVideo.uriFor(video.videoId) }
 
@@ -581,6 +604,16 @@ private fun ActionsPane(
                         )
                     }
                 )
+                // Koda Cloud: to another of the profile's devices, to play or open there.
+                onSendToDevice?.let { action ->
+                    OptionRowDivider()
+                    OptionRow(
+                        icon = Icons.Rounded.Devices,
+                        title = stringResource(R.string.cloud_send_row),
+                        trailing = OptionRowTrailing.CHEVRON,
+                        onClick = action
+                    )
+                }
             }
         }
 
@@ -1229,7 +1262,7 @@ fun VideoOptionsSheetHost(
         // Wired here rather than per call site, which is the whole reason this
         // host exists: a nullable parameter left unset ships a feature that is
         // silently absent and nothing compile-fails. A device file is excluded
-        // for the same reason its dismissal rows are - Veyraq records local
+        // for the same reason its dismissal rows are - Koda records local
         // watches, but "watched" as a feed filter is about YouTube videos.
         onToggleWatched = if (isDeviceVideo || onRemoveFromHistory != null) {
             null

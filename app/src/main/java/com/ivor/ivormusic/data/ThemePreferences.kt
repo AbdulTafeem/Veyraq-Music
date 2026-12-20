@@ -99,6 +99,7 @@ class ThemePreferences(context: Context) {
         prefs.edit().putString("overtone_home_style", style.name).apply()
         _overtoneHomeStyle.value = style
     }
+
     private val _christmasSnow = MutableStateFlow(getChristmasSnowPreference())
     val christmasSnow: StateFlow<Boolean> = _christmasSnow.asStateFlow()
     val appIcon: StateFlow<String> = _appIcon.asStateFlow()
@@ -188,6 +189,9 @@ class ThemePreferences(context: Context) {
 
     private val _saveMusicHistory = MutableStateFlow(getSaveMusicHistoryPreference())
     val saveMusicHistory: StateFlow<Boolean> = _saveMusicHistory.asStateFlow()
+
+    private val _youTubeSyncThresholdSeconds = MutableStateFlow(getYouTubeSyncThresholdSeconds())
+    val youTubeSyncThresholdSeconds: StateFlow<Int> = _youTubeSyncThresholdSeconds.asStateFlow()
 
     private val _liveDownloadUpdates = MutableStateFlow(getLiveDownloadUpdatesPreference())
     val liveDownloadUpdates: StateFlow<Boolean> = _liveDownloadUpdates.asStateFlow()
@@ -345,6 +349,9 @@ class ThemePreferences(context: Context) {
 
     // Queue Settings
     private val _autoLoadQueue = MutableStateFlow(getAutoLoadQueuePreference())
+    private val _queueSkipRecent = MutableStateFlow(prefs.getBoolean(KEY_QUEUE_SKIP_RECENT, false))
+    /** Radio and auto-queue leave out songs heard in the last day. Off by default. */
+    val queueSkipRecent: StateFlow<Boolean> = _queueSkipRecent.asStateFlow()
     val autoLoadQueue: StateFlow<Boolean> = _autoLoadQueue.asStateFlow()
 
     // Crossfade Settings
@@ -412,6 +419,9 @@ class ThemePreferences(context: Context) {
     val libraryArtistSort: StateFlow<String?> = _libraryArtistSort.asStateFlow()
     private val _libraryAlbumSort = MutableStateFlow(prefs.getString(KEY_LIBRARY_ALBUM_SORT, null))
     val libraryAlbumSort: StateFlow<String?> = _libraryAlbumSort.asStateFlow()
+    // The Genres tab's, a LibraryGroupSort name like the two above.
+    private val _libraryGenreSort = MutableStateFlow(prefs.getString(KEY_LIBRARY_GENRE_SORT, null))
+    val libraryGenreSort: StateFlow<String?> = _libraryGenreSort.asStateFlow()
     // The Playlists tab's, a LibraryPlaylistSort name.
     private val _libraryPlaylistSort = MutableStateFlow(prefs.getString(KEY_LIBRARY_PLAYLIST_SORT, null))
     val libraryPlaylistSort: StateFlow<String?> = _libraryPlaylistSort.asStateFlow()
@@ -420,6 +430,11 @@ class ThemePreferences(context: Context) {
     // come back to their places when that profile does.
     private val _libraryPlaylistOrder = MutableStateFlow(readLibraryPlaylistOrder())
     val libraryPlaylistOrder: StateFlow<List<String>> = _libraryPlaylistOrder.asStateFlow()
+    // Favourite playlists, newest favourite first: they lead the Playlists tab
+    // whatever its sort. Device-wide like the order above, and kept for ids not
+    // listed right now for the same reason.
+    private val _favoritePlaylists = MutableStateFlow(readFavoritePlaylists())
+    val favoritePlaylists: StateFlow<List<String>> = _favoritePlaylists.asStateFlow()
 
     // The Subscriptions feed's own controls. Persisted for the reason the
     // Library sort is: they were held in composition state, and the tab lives
@@ -435,13 +450,21 @@ class ThemePreferences(context: Context) {
     private val _hideWatchedInFeed = MutableStateFlow(getHideWatchedInFeedPreference())
     val hideWatchedInFeed: StateFlow<Boolean> = _hideWatchedInFeed.asStateFlow()
 
-    // Standby: whether Veyraq offers it when the phone is set down charging, and
+    // Standby: whether Koda offers it when the phone is set down charging, and
     // whether it dims itself when left alone.
     private val _standbySuggest = MutableStateFlow(getStandbySuggestPreference())
     val standbySuggest: StateFlow<Boolean> = _standbySuggest.asStateFlow()
 
     private val _standbyDim = MutableStateFlow(getStandbyDimPreference())
     val standbyDim: StateFlow<Boolean> = _standbyDim.asStateFlow()
+
+    // Festive snow on Home from December 1 to January 6 (FestiveSeason), and
+    // whether it drifts the way the phone leans. Both on unless turned off.
+    private val _festiveSnow = MutableStateFlow(getFestiveSnowPreference())
+    val festiveSnow: StateFlow<Boolean> = _festiveSnow.asStateFlow()
+
+    private val _festiveSnowTilt = MutableStateFlow(getFestiveSnowTiltPreference())
+    val festiveSnowTilt: StateFlow<Boolean> = _festiveSnowTilt.asStateFlow()
 
     // Lyrics are set from the start edge by default, as most music apps set
     // them; centred is the choice. Stored as "centred" so the default is false.
@@ -520,12 +543,15 @@ class ThemePreferences(context: Context) {
             KEY_VIDEO_HOLD_SPEED, KEY_VIDEO_BRIGHTNESS_SWIPE, KEY_VIDEO_VOLUME_SWIPE,
             KEY_VIDEO_HOLD_SPEED_RATE, KEY_VIDEO_CONTROLS_HIDE_SECONDS,
             KEY_VIDEO_CENTRE_BUTTONS, KEY_VIDEO_SKIP_SECONDS, KEY_VIDEO_TIME_DISPLAY,
+            KEY_VIDEO_DOUBLE_TAP_PAUSE,
             KEY_VIDEO_SHOW_CAPTIONS, KEY_VIDEO_SHOW_FULLSCREEN, KEY_VIDEO_SHOW_SCREEN_LOCK,
             KEY_VIDEO_SHOW_PIP_BUTTON, KEY_VIDEO_SHOW_SPEED_SHORTCUT ->
                 _videoGestures.value = readVideoGestures()
             KEY_VIDEO_SHADERS_ENABLED, KEY_VIDEO_SHADER_PRESET, KEY_VIDEO_SHADERS_SHARPNESS,
             KEY_VIDEO_SHADERS_CONTRAST, KEY_VIDEO_SHADERS_BRIGHTNESS,
-            KEY_VIDEO_SHADERS_SATURATION, KEY_VIDEO_SHADERS_CUSTOM_CODE ->
+            KEY_VIDEO_SHADERS_SATURATION, KEY_VIDEO_SHADERS_HIGHLIGHTS,
+            KEY_VIDEO_SHADERS_CUSTOM_CODE,
+            KEY_VIDEO_SHADER_LAYERS, KEY_VIDEO_SHADER_SAVED_LOOKS ->
                 _videoShaders.value = readVideoShaders()
             KEY_VIDEO_FEED_POSTS, KEY_VIDEO_FEED_LIVE, KEY_VIDEO_FEED_HIDE_WATCHED_HOME,
             KEY_VIDEO_FEED_EXPLORE, KEY_VIDEO_FEED_HIDE_RESTRICTED ->
@@ -543,6 +569,7 @@ class ThemePreferences(context: Context) {
             KEY_PLAYER_STYLE -> _playerStyle.value = getPlayerStylePreference()
             KEY_SAVE_VIDEO_HISTORY -> _saveVideoHistory.value = getSaveVideoHistoryPreference()
             KEY_SAVE_MUSIC_HISTORY -> _saveMusicHistory.value = getSaveMusicHistoryPreference()
+            KEY_YOUTUBE_SYNC_THRESHOLD -> _youTubeSyncThresholdSeconds.value = getYouTubeSyncThresholdSeconds()
             KEY_LIVE_DOWNLOAD_UPDATES -> _liveDownloadUpdates.value = getLiveDownloadUpdatesPreference()
             KEY_LIVE_PLAYBACK_UPDATES -> _livePlaybackUpdates.value = getLivePlaybackUpdatesPreference()
             KEY_TIMED_COMMENTS_ENABLED -> _timedCommentsEnabled.value = getTimedCommentsEnabledPreference()
@@ -591,6 +618,7 @@ class ThemePreferences(context: Context) {
             KEY_PLAYBACK_PRELOAD_ENABLED -> _playbackPreloadEnabled.value = getPlaybackPreloadEnabledPreference()
             KEY_MAX_CACHE_SIZE_MB -> _maxCacheSizeMb.value = getMaxCacheSizeMbPreference()
             KEY_AUTO_LOAD_QUEUE -> _autoLoadQueue.value = getAutoLoadQueuePreference()
+            KEY_QUEUE_SKIP_RECENT -> _queueSkipRecent.value = prefs.getBoolean(KEY_QUEUE_SKIP_RECENT, false)
             KEY_PITCH_CONTROL -> _pitchControlEnabled.value = prefs.getBoolean(KEY_PITCH_CONTROL, false)
             KEY_CROSSFADE_ENABLED -> _crossfadeEnabled.value = getCrossfadeEnabledPreference()
             KEY_CROSSFADE_AUTO -> _crossfadeAuto.value = getCrossfadeAutoPreference()
@@ -615,7 +643,10 @@ class ThemePreferences(context: Context) {
             KEY_LIBRARY_TAB -> _libraryTab.value = getLibraryTabPreference()
             KEY_LIBRARY_ARTIST_SORT -> _libraryArtistSort.value = prefs.getString(KEY_LIBRARY_ARTIST_SORT, null)
             KEY_LIBRARY_ALBUM_SORT -> _libraryAlbumSort.value = prefs.getString(KEY_LIBRARY_ALBUM_SORT, null)
+            KEY_LIBRARY_GENRE_SORT -> _libraryGenreSort.value = prefs.getString(KEY_LIBRARY_GENRE_SORT, null)
             KEY_LIBRARY_PLAYLIST_SORT -> _libraryPlaylistSort.value = prefs.getString(KEY_LIBRARY_PLAYLIST_SORT, null)
+            KEY_LIBRARY_PLAYLIST_ORDER -> _libraryPlaylistOrder.value = readLibraryPlaylistOrder()
+            KEY_FAVORITE_PLAYLISTS -> _favoritePlaylists.value = readFavoritePlaylists()
             KEY_SUBSCRIPTION_FEED_PERIOD ->
                 _subscriptionFeedPeriod.value = getSubscriptionFeedPeriodPreference()
             KEY_SUBSCRIPTION_FEED_ORDER ->
@@ -623,6 +654,8 @@ class ThemePreferences(context: Context) {
             KEY_HIDE_WATCHED_IN_FEED -> _hideWatchedInFeed.value = getHideWatchedInFeedPreference()
             KEY_STANDBY_SUGGEST -> _standbySuggest.value = getStandbySuggestPreference()
             KEY_STANDBY_DIM -> _standbyDim.value = getStandbyDimPreference()
+            KEY_FESTIVE_SNOW -> _festiveSnow.value = getFestiveSnowPreference()
+            KEY_FESTIVE_SNOW_TILT -> _festiveSnowTilt.value = getFestiveSnowTiltPreference()
             KEY_LYRICS_CENTERED -> _lyricsCentered.value = getLyricsCenteredPreference()
             KEY_LYRICS_ROMANIZED -> _lyricsRomanized.value = getLyricsRomanizedPreference()
             in LYRICS_LOOK_KEYS -> _lyricsLook.value = readLyricsLook()
@@ -713,6 +746,7 @@ class ThemePreferences(context: Context) {
         private const val KEY_VIDEO_SKIP_SECONDS = "video_skip_seconds"
         /** Frozen stored id. One of [VideoTimeDisplay.id]. */
         private const val KEY_VIDEO_TIME_DISPLAY = "video_time_display"
+        private const val KEY_VIDEO_DOUBLE_TAP_PAUSE = "video_double_tap_middle_pause"
         private const val KEY_VIDEO_SHOW_CAPTIONS = "video_show_captions"
         private const val KEY_VIDEO_SHOW_FULLSCREEN = "video_show_fullscreen"
         private const val KEY_VIDEO_SHOW_SCREEN_LOCK = "video_show_screen_lock"
@@ -776,6 +810,11 @@ class ThemePreferences(context: Context) {
         private const val KEY_PLAYER_STYLE = "player_style"
         private const val KEY_SAVE_VIDEO_HISTORY = "save_video_history"
         private const val KEY_SAVE_MUSIC_HISTORY = "save_music_history"
+        private const val KEY_YOUTUBE_SYNC_THRESHOLD = "youtube_sync_threshold_seconds"
+
+        /** The sync thresholds offered, in seconds; the last is the default Koda always used. */
+        val YOUTUBE_SYNC_THRESHOLDS = listOf(3, 5, 10, 15)
+        const val DEFAULT_YOUTUBE_SYNC_THRESHOLD_SECONDS = 15
         private const val KEY_LIVE_DOWNLOAD_UPDATES = "live_download_updates"
 
         /**
@@ -885,10 +924,13 @@ class ThemePreferences(context: Context) {
         private const val KEY_PREFER_HDR = "prefer_hdr_video"
         private const val KEY_VIDEO_SHADERS_ENABLED = "video_shaders_enabled"
         private const val KEY_VIDEO_SHADER_PRESET = "video_shader_preset"
+        private const val KEY_VIDEO_SHADER_LAYERS = "video_shader_layers"
+        private const val KEY_VIDEO_SHADER_SAVED_LOOKS = "video_shader_saved_looks"
         private const val KEY_VIDEO_SHADERS_SHARPNESS = "video_shaders_sharpness"
         private const val KEY_VIDEO_SHADERS_CONTRAST = "video_shaders_contrast"
         private const val KEY_VIDEO_SHADERS_BRIGHTNESS = "video_shaders_brightness"
         private const val KEY_VIDEO_SHADERS_SATURATION = "video_shaders_saturation"
+        private const val KEY_VIDEO_SHADERS_HIGHLIGHTS = "video_shaders_highlights"
         private const val KEY_VIDEO_SHADERS_CUSTOM_CODE = "video_shaders_custom_code"
         private const val KEY_FRAME_INTERPOLATION = "video_frame_interpolation"
         private const val KEY_FRAME_INTERPOLATION_MAX_FPS = "video_frame_interpolation_max_fps"
@@ -1007,12 +1049,22 @@ class ThemePreferences(context: Context) {
 
         private const val KEY_DOWNLOAD_MUSIC_QUALITY = "download_music_quality"
         private const val KEY_DOWNLOAD_MUSIC_LYRICS = "download_music_lyrics"
+        private const val KEY_DOWNLOAD_LYRICS_FILES = "download_lyrics_files_beside_songs"
 
         /** Music download quality: the best AAC stream, about 128 kbps. Stored, so frozen. */
         const val DOWNLOAD_MUSIC_QUALITY_HIGH = "high"
 
         /** Music download quality: the smallest AAC stream, about 48 kbps. Stored, so frozen. */
         const val DOWNLOAD_MUSIC_QUALITY_SAVER = "saver"
+
+        /**
+         * Music download quality: FLAC from the listener's lossless server
+         * (`data/lossless/`). Carried on a request and written to the failed
+         * downloads file, so frozen; never stored here as the default - that
+         * lives with the server's settings, so forgetting the server cannot
+         * leave every download asking for a server that is gone.
+         */
+        const val DOWNLOAD_MUSIC_QUALITY_LOSSLESS = "lossless"
 
         /**
          * The quality a music download uses when nobody picked one for it: a
@@ -1053,6 +1105,23 @@ class ThemePreferences(context: Context) {
         }
 
         /**
+         * Whether a downloaded song's lyrics are also published as a `.lrc` file
+         * beside it in Downloads/Koda/Music, for other players that read
+         * sidecar files. Off by default: Android files a text file as a
+         * document, so every one of them turned up under Documents in the
+         * Files app. Koda's own copy is private either way, and the lyrics are
+         * embedded in the M4A for other players regardless.
+         */
+        fun saveLyricsFilesBesideSongs(context: Context): Boolean =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_DOWNLOAD_LYRICS_FILES, false)
+
+        fun setSaveLyricsFilesBesideSongs(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_DOWNLOAD_LYRICS_FILES, enabled).apply()
+        }
+
+        /**
          * Spotlight: the alternative music Home, built from a shortcut grid,
          * paged quick picks and artwork shelves (see
          * ui/home/SpotlightHomeContent.kt). A boolean rather than a home-style
@@ -1080,8 +1149,8 @@ class ThemePreferences(context: Context) {
         private const val KEY_DOWNLOAD_VIDEO_QUALITY = "download_video_quality"
 
         /**
-         * App-only download storage. Off preserves Veyraq's existing public
-         * Downloads/Veyraq behavior; callers fresh-read this when a transfer
+         * App-only download storage. Off preserves Koda's existing public
+         * Downloads/Koda behavior; callers fresh-read this when a transfer
          * starts so separate ThemePreferences instances cannot go stale.
          */
         private const val KEY_PRIVATE_DOWNLOADS = "private_downloads"
@@ -1158,6 +1227,7 @@ class ThemePreferences(context: Context) {
 
         private const val KEY_MAX_CACHE_SIZE_MB = "max_cache_size_mb"
         private const val KEY_AUTO_LOAD_QUEUE = "auto_load_queue"
+        private const val KEY_QUEUE_SKIP_RECENT = "queue_skip_recently_played"
         private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
         private const val KEY_CROSSFADE_AUTO = "crossfade_auto"
         private const val KEY_CROSSFADE_DURATION = "crossfade_duration"
@@ -1235,12 +1305,21 @@ class ThemePreferences(context: Context) {
         private const val KEY_PLAYLIST_TRACK_SORT_PREFIX = "playlist_track_sort_"
         private const val KEY_LIBRARY_PLAYLIST_SORT = "library_playlist_sort"
         private const val KEY_LIBRARY_PLAYLIST_ORDER = "library_playlist_order"
+        private const val KEY_FAVORITE_PLAYLISTS = "favorite_playlists"
         private const val KEY_LIBRARY_ALBUM_SORT = "library_album_sort"
+        private const val KEY_LIBRARY_GENRE_SORT = "library_genre_sort"
         private const val KEY_SUBSCRIPTION_FEED_PERIOD = "subscription_feed_period"
         private const val KEY_SUBSCRIPTION_FEED_ORDER = "subscription_feed_order"
         private const val KEY_HIDE_WATCHED_IN_FEED = "hide_watched_in_feed"
         private const val KEY_STANDBY_SUGGEST = "standby_suggest_charging"
         private const val KEY_STANDBY_DIM = "standby_dim_idle"
+        private const val KEY_FESTIVE_SNOW = "festive_snow"
+        private const val KEY_FESTIVE_SNOW_TILT = "festive_snow_tilt"
+        private const val KEY_ICON_BEFORE_CHRISTMAS = "icon_before_christmas"
+        private const val KEY_STYLE_BEFORE_CHRISTMAS = "icon_style_before_christmas"
+        private const val KEY_FESTIVE_ICON_SEASON = "festive_icon_season"
+        private const val KEY_FESTIVE_ICON_AUTO = "festive_icon_auto"
+        private const val KEY_FESTIVE_ICON_NOTICE = "festive_icon_notice"
         private const val KEY_STANDBY_FACE = "standby_face"
         private const val KEY_STANDBY_STACK_PREFIX = "standby_stack_"
         private const val KEY_STANDBY_LOOK_PREFIX = "standby_look_"
@@ -1451,7 +1530,7 @@ class ThemePreferences(context: Context) {
      * Off by default because turning it on is what makes `HomeScreen` ask for
      * the audio permission, and it asked on first render - so someone who
      * skipped onboarding entirely was met by a system permission dialog before
-     * they had done anything, for a feature they had never asked for. Veyraq is
+     * they had done anything, for a feature they had never asked for. Koda is
      * a YouTube client first; the device library is opt-in from
      * Settings, and turning it on is what should trigger the request.
      *
@@ -1477,7 +1556,6 @@ class ThemePreferences(context: Context) {
 
     private fun getChristmasSnowPreference(): Boolean {
         val isDec = isDecemberSeason()
-        // Automatically shut off on Jan 1 unless the user explicitly forced it on outside December
         if (!isDec && !prefs.getBoolean(KEY_CHRISTMAS_SNOW_OVERRIDE, false)) {
             if (prefs.contains(KEY_CHRISTMAS_SNOW)) {
                 prefs.edit().remove(KEY_CHRISTMAS_SNOW).apply()
@@ -1495,7 +1573,6 @@ class ThemePreferences(context: Context) {
         val isDec = isDecemberSeason()
         prefs.edit()
             .putBoolean(KEY_CHRISTMAS_SNOW, enabled)
-            // Only persist override outside December so Dec auto-enable cleanly resets on Jan 1
             .putBoolean(KEY_CHRISTMAS_SNOW_OVERRIDE, !isDec && enabled)
             .apply()
         _christmasSnow.value = enabled
@@ -1691,6 +1768,7 @@ class ThemePreferences(context: Context) {
         centreButtons = VideoCentreButtons.fromId(prefs.getString(KEY_VIDEO_CENTRE_BUTTONS, null)),
         skipSeconds = prefs.getInt(KEY_VIDEO_SKIP_SECONDS, 10)
             .takeIf { it in VideoGestureCustomization.SKIP_SECONDS } ?: 10,
+        doubleTapMiddleToPause = prefs.getBoolean(KEY_VIDEO_DOUBLE_TAP_PAUSE, false),
         timeDisplay = VideoTimeDisplay.fromId(prefs.getString(KEY_VIDEO_TIME_DISPLAY, null)),
         showCaptions = prefs.getBoolean(KEY_VIDEO_SHOW_CAPTIONS, true),
         showFullscreen = prefs.getBoolean(KEY_VIDEO_SHOW_FULLSCREEN, true),
@@ -1708,6 +1786,7 @@ class ThemePreferences(context: Context) {
             .putInt(KEY_VIDEO_CONTROLS_HIDE_SECONDS, customization.controlsHideSeconds)
             .putString(KEY_VIDEO_CENTRE_BUTTONS, customization.centreButtons.id)
             .putInt(KEY_VIDEO_SKIP_SECONDS, customization.skipSeconds)
+            .putBoolean(KEY_VIDEO_DOUBLE_TAP_PAUSE, customization.doubleTapMiddleToPause)
             .putString(KEY_VIDEO_TIME_DISPLAY, customization.timeDisplay.id)
             .putBoolean(KEY_VIDEO_SHOW_CAPTIONS, customization.showCaptions)
             .putBoolean(KEY_VIDEO_SHOW_FULLSCREEN, customization.showFullscreen)
@@ -1725,13 +1804,24 @@ class ThemePreferences(context: Context) {
      */
     fun readVideoShaders(): VideoShaderCustomization = VideoShaderCustomization(
         masterEnabled = prefs.getBoolean(KEY_VIDEO_SHADERS_ENABLED, false),
-        activePreset = VideoShaderPreset.fromId(prefs.getString(KEY_VIDEO_SHADER_PRESET, null)),
+        // The stack, or the single look an install from before stacks stored.
+        layers = if (prefs.contains(KEY_VIDEO_SHADER_LAYERS)) {
+            ShaderLayer.decode(prefs.getString(KEY_VIDEO_SHADER_LAYERS, null))
+        } else {
+            VideoShaderPreset.fromId(prefs.getString(KEY_VIDEO_SHADER_PRESET, null))
+                .takeIf { it != VideoShaderPreset.NONE }
+                ?.let { listOf(ShaderLayer(it)) }
+                .orEmpty()
+        },
+        savedLooks = decodeSavedShaderLooks(prefs.getString(KEY_VIDEO_SHADER_SAVED_LOOKS, null)),
         sharpness = prefs.getFloat(KEY_VIDEO_SHADERS_SHARPNESS, VideoShaderCustomization.SHARPNESS_OFF)
             .coerceIn(VideoShaderCustomization.SHARPNESS_RANGE),
         contrast = prefs.getFloat(KEY_VIDEO_SHADERS_CONTRAST, VideoShaderCustomization.NEUTRAL_CONTRAST)
             .coerceIn(VideoShaderCustomization.CONTRAST_RANGE),
         brightness = prefs.getFloat(KEY_VIDEO_SHADERS_BRIGHTNESS, VideoShaderCustomization.NEUTRAL_BRIGHTNESS)
             .coerceIn(VideoShaderCustomization.BRIGHTNESS_RANGE),
+        highlights = prefs.getFloat(KEY_VIDEO_SHADERS_HIGHLIGHTS, VideoShaderCustomization.NEUTRAL_HIGHLIGHTS)
+            .coerceIn(VideoShaderCustomization.HIGHLIGHTS_RANGE),
         saturation = prefs.getFloat(KEY_VIDEO_SHADERS_SATURATION, VideoShaderCustomization.NEUTRAL_SATURATION)
             .coerceIn(VideoShaderCustomization.SATURATION_RANGE),
         customShaderSource = prefs.getString(KEY_VIDEO_SHADERS_CUSTOM_CODE, null)
@@ -1741,11 +1831,16 @@ class ThemePreferences(context: Context) {
     fun setVideoShaders(customization: VideoShaderCustomization) {
         prefs.edit()
             .putBoolean(KEY_VIDEO_SHADERS_ENABLED, customization.masterEnabled)
+            // The first look is still written under the old key, so a backup
+            // restored on a build from before stacks keeps one of them.
             .putString(KEY_VIDEO_SHADER_PRESET, customization.activePreset.id)
+            .putString(KEY_VIDEO_SHADER_LAYERS, ShaderLayer.encode(customization.layers))
+            .putString(KEY_VIDEO_SHADER_SAVED_LOOKS, encodeSavedShaderLooks(customization.savedLooks))
             .putFloat(KEY_VIDEO_SHADERS_SHARPNESS, customization.sharpness)
             .putFloat(KEY_VIDEO_SHADERS_CONTRAST, customization.contrast)
             .putFloat(KEY_VIDEO_SHADERS_BRIGHTNESS, customization.brightness)
             .putFloat(KEY_VIDEO_SHADERS_SATURATION, customization.saturation)
+            .putFloat(KEY_VIDEO_SHADERS_HIGHLIGHTS, customization.highlights)
             .putString(KEY_VIDEO_SHADERS_CUSTOM_CODE, customization.customShaderSource)
             .apply()
         _videoShaders.value = customization
@@ -1772,7 +1867,7 @@ class ThemePreferences(context: Context) {
     }
 
     /**
-     * How Veyraq opens and how its navigation bar behaves. Read by Home and
+     * How Koda opens and how its navigation bar behaves. Read by Home and
      * written by the Settings page, each through its own instance.
      */
     private fun readHomeNavigation(): HomeNavigationCustomization = HomeNavigationCustomization(
@@ -1804,7 +1899,7 @@ class ThemePreferences(context: Context) {
     }
 
     /**
-     * Put Veyraq in the mode the user asked it to open in. Called once, by a
+     * Put Koda in the mode the user asked it to open in. Called once, by a
      * fresh launch from the launcher, and never while Local only is on, where
      * video mode has nothing to show.
      */
@@ -1828,7 +1923,7 @@ class ThemePreferences(context: Context) {
         StartTab.LIBRARY -> if (videoMode) VideoHomeDestination.LIBRARY.tabId else 2
     }
 
-    /** Root Home destination restored after Veyraq is recreated. */
+    /** Root Home destination restored after Koda is recreated. */
     fun getLastHomeTab(videoMode: Boolean): Int {
         val key = if (videoMode) KEY_LAST_VIDEO_TAB else KEY_LAST_MUSIC_TAB
         val lastValidTab = if (videoMode) 3 else 2
@@ -1997,6 +2092,26 @@ class ThemePreferences(context: Context) {
     fun setSaveMusicHistory(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SAVE_MUSIC_HISTORY, enabled).apply()
         _saveMusicHistory.value = enabled
+    }
+
+    /**
+     * The sync threshold: how long a song has to be heard, or a video played,
+     * before it goes to the signed-in account's YouTube history (issue #382).
+     * The default of 15 seconds is what songs always waited; videos and Shorts
+     * keep their own shorter waits (10 and 5 seconds) unless this is shorter
+     * still. A fresh read, for the service and the video player at decision
+     * time; an unknown stored value falls back to the default.
+     */
+    fun getYouTubeSyncThresholdSeconds(): Int =
+        prefs.getInt(KEY_YOUTUBE_SYNC_THRESHOLD, DEFAULT_YOUTUBE_SYNC_THRESHOLD_SECONDS)
+            .takeIf { it in YOUTUBE_SYNC_THRESHOLDS } ?: DEFAULT_YOUTUBE_SYNC_THRESHOLD_SECONDS
+
+    fun getYouTubeSyncThresholdMs(): Long = getYouTubeSyncThresholdSeconds() * 1_000L
+
+    fun setYouTubeSyncThresholdSeconds(seconds: Int) {
+        val value = seconds.takeIf { it in YOUTUBE_SYNC_THRESHOLDS } ?: DEFAULT_YOUTUBE_SYNC_THRESHOLD_SECONDS
+        prefs.edit().putInt(KEY_YOUTUBE_SYNC_THRESHOLD, value).apply()
+        _youTubeSyncThresholdSeconds.value = value
     }
 
     /**
@@ -2696,6 +2811,14 @@ class ThemePreferences(context: Context) {
         _autoLoadQueue.value = enabled
     }
 
+    /** Fresh read, for the player deciding what to add: see [isAutoLoadQueueEnabled]. */
+    fun isQueueSkipRecentEnabled(): Boolean = prefs.getBoolean(KEY_QUEUE_SKIP_RECENT, false)
+
+    fun setQueueSkipRecent(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_QUEUE_SKIP_RECENT, enabled).apply()
+        _queueSkipRecent.value = enabled
+    }
+
     // --- Pitch ---
 
     /** Fresh read: whether the pitch control is offered, and so whether a stored pitch applies. */
@@ -2996,6 +3119,11 @@ class ThemePreferences(context: Context) {
         _libraryAlbumSort.value = sortName
     }
 
+    fun setLibraryGenreSort(sortName: String) {
+        prefs.edit().putString(KEY_LIBRARY_GENRE_SORT, sortName).apply()
+        _libraryGenreSort.value = sortName
+    }
+
     fun setLibraryPlaylistSort(sortName: String) {
         prefs.edit().putString(KEY_LIBRARY_PLAYLIST_SORT, sortName).apply()
         _libraryPlaylistSort.value = sortName
@@ -3009,6 +3137,24 @@ class ThemePreferences(context: Context) {
         } catch (e: org.json.JSONException) {
             emptyList()
         }
+    }
+
+    private fun readFavoritePlaylists(): List<String> {
+        val stored = prefs.getString(KEY_FAVORITE_PLAYLISTS, null) ?: return emptyList()
+        return try {
+            val ids = org.json.JSONArray(stored)
+            List(ids.length()) { ids.getString(it) }
+        } catch (e: org.json.JSONException) {
+            emptyList()
+        }
+    }
+
+    /** Favourites [id] (it goes to the front) or, when it already is one, takes it off. */
+    fun toggleFavoritePlaylist(id: String) {
+        val current = _favoritePlaylists.value
+        val next = if (id in current) current - id else listOf(id) + current
+        prefs.edit().putString(KEY_FAVORITE_PLAYLISTS, org.json.JSONArray(next).toString()).apply()
+        _favoritePlaylists.value = next
     }
 
     /** Puts [ids] first, in that order, and keeps every id not listed after them. */
@@ -3079,6 +3225,89 @@ class ThemePreferences(context: Context) {
     fun setStandbyDim(dim: Boolean) {
         prefs.edit().putBoolean(KEY_STANDBY_DIM, dim).apply()
         _standbyDim.value = dim
+    }
+
+    private fun getFestiveSnowPreference(): Boolean =
+        prefs.getBoolean(KEY_FESTIVE_SNOW, true)
+
+    fun setFestiveSnow(on: Boolean) {
+        prefs.edit().putBoolean(KEY_FESTIVE_SNOW, on).apply()
+        _festiveSnow.value = on
+    }
+
+    private fun getFestiveSnowTiltPreference(): Boolean =
+        prefs.getBoolean(KEY_FESTIVE_SNOW_TILT, true)
+
+    fun setFestiveSnowTilt(on: Boolean) {
+        prefs.edit().putBoolean(KEY_FESTIVE_SNOW_TILT, on).apply()
+        _festiveSnowTilt.value = on
+    }
+
+    /**
+     * The icon the Christmas switch replaced, so turning it off can put it
+     * back: a preset id (`AppIcon.id`, frozen) and the saved style that was
+     * standing in for the mark, if one was. Both null when nothing is owed.
+     */
+    fun getIconBeforeChristmas(): Pair<String?, String?> =
+        prefs.getString(KEY_ICON_BEFORE_CHRISTMAS, null) to
+            prefs.getString(KEY_STYLE_BEFORE_CHRISTMAS, null)
+
+    /**
+     * The festive season (the year its December falls in) whose Christmas icon
+     * question is settled: Koda put the icon on by itself, or decided not to.
+     * 0 when none has been. See `FestiveIcon`.
+     */
+    fun getFestiveIconSeason(): Int = prefs.getInt(KEY_FESTIVE_ICON_SEASON, 0)
+
+    fun setFestiveIconSeason(season: Int) {
+        prefs.edit().putInt(KEY_FESTIVE_ICON_SEASON, season).apply()
+    }
+
+    /**
+     * The Christmas icon on the launcher was put there by Koda, not by the
+     * listener, so Koda takes it off after the season. Any icon the listener
+     * picks clears it: their choice is theirs to keep.
+     */
+    fun isFestiveIconAuto(): Boolean = prefs.getBoolean(KEY_FESTIVE_ICON_AUTO, false)
+
+    fun setFestiveIconAuto(auto: Boolean) {
+        prefs.edit().putBoolean(KEY_FESTIVE_ICON_AUTO, auto).apply()
+    }
+
+    /**
+     * Koda is about to dress its icon: the season, the flag and the notice,
+     * written to disk before the swap rather than after it. Some launchers
+     * close the task an alias swap hits, and with it the process; a lazy write
+     * lost then would leave a hat nobody remembers putting on, never taken off.
+     * Called off the main thread (`FestiveIcon`), so `commit` costs nothing.
+     */
+    fun beginFestiveIconDress(season: Int) {
+        prefs.edit()
+            .putInt(KEY_FESTIVE_ICON_SEASON, season)
+            .putBoolean(KEY_FESTIVE_ICON_AUTO, true)
+            .putBoolean(KEY_FESTIVE_ICON_NOTICE, true)
+            .commit()
+    }
+
+    /** Koda dressed its icon while away; the next time it is opened, it says so. */
+    fun setFestiveIconNotice(pending: Boolean) {
+        prefs.edit().putBoolean(KEY_FESTIVE_ICON_NOTICE, pending).apply()
+    }
+
+    /** Whether the notice is owed, clearing it in the same breath so it is shown once. */
+    fun takeFestiveIconNotice(): Boolean {
+        if (!prefs.getBoolean(KEY_FESTIVE_ICON_NOTICE, false)) return false
+        prefs.edit().remove(KEY_FESTIVE_ICON_NOTICE).apply()
+        return true
+    }
+
+    fun setIconBeforeChristmas(presetId: String?, styleId: String?) {
+        prefs.edit().apply {
+            if (presetId == null) remove(KEY_ICON_BEFORE_CHRISTMAS)
+            else putString(KEY_ICON_BEFORE_CHRISTMAS, presetId)
+            if (styleId == null) remove(KEY_STYLE_BEFORE_CHRISTMAS)
+            else putString(KEY_STYLE_BEFORE_CHRISTMAS, styleId)
+        }.apply()
     }
 
     /**
@@ -3267,7 +3496,7 @@ const val SPONSORBLOCK_MAX_MIN_DURATION_MS = 2_000L
  * target down to the physical size of 40.8dp, and going further would put the
  * app's controls under the minimum a finger can reliably hit. Someone who
  * needs smaller still can stack the system Display size setting underneath,
- * which is their explicit choice rather than one Veyraq made for them.
+ * which is their explicit choice rather than one Koda made for them.
  */
 const val UI_SCALE_MIN = 0.85f
 
@@ -3276,7 +3505,7 @@ const val UI_SCALE_DEFAULT = 1f
 /**
  * The ceiling is deliberately nearer the default than the floor is. Growing
  * the interface is what the system font and display size settings already do
- * well, and Veyraq's layouts have far less slack upward - see the bottom-sheet
+ * well, and Koda's layouts have far less slack upward - see the bottom-sheet
  * ceiling in VideoOptionsSheet, which scaling up eats into.
  */
 const val UI_SCALE_MAX = 1.15f
@@ -3306,7 +3535,7 @@ const val CAPTION_TEXT_SCALE_DEFAULT = 1f
 const val CAPTION_TEXT_SCALE_MAX = 2.5f
 
 /**
- * Read both the new float and the three names written by Veyraq 4.6. Keeping the
+ * Read both the new float and the three names written by Koda 4.6. Keeping the
  * conversion outside SharedPreferences makes the migration deterministic and
  * unit-testable without an Android Context.
  */
@@ -3353,6 +3582,8 @@ enum class PlayerStyle {
     DIAL,
     /** Full-bleed artwork over a tonal deck with an oversized play disc */
     HERO,
+    /** A layout the user built themselves (`data/playerlayout/`) */
+    CUSTOM,
     /** 33 1/3 RPM vinyl platter with articulated tonearm and Liquid Glass deck */
     VINYL,
     /** Blooming lyrics-first player with soft ambient aura and Liquid Glass deck */

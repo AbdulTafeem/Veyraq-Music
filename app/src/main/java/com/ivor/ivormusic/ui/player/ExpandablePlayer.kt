@@ -183,8 +183,17 @@ fun ExpandablePlayer(
     // that interpolates between samples has to know how fast the clock is
     // running. It changes only when somebody moves the speed slider.
     val playbackSpeed by viewModel.playbackSpeed.collectAsState()
+    val audioQuality by viewModel.audioQuality.collectAsState()
+    var showAudioQuality by remember { mutableStateOf(false) }
+    val openAudioQuality = remember { { showAudioQuality = true } }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(isExpanded) {
         if (!isExpanded) styleWheel.dismiss()
+        if (isExpanded) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
     }
 
     // Keep the screen awake while the expanded player is open and playing,
@@ -269,8 +278,14 @@ fun ExpandablePlayer(
     // composition and answers whenever it is enabled; the collapse handler
     // also stands down while the queue is open, so neither depends on that.
     val queueOpen = remember { mutableStateOf(false) }
-    LaunchedEffect(isExpanded) { if (!isExpanded) queueOpen.value = false }
-    PredictiveBackHandler(enabled = isExpanded && !queueOpen.value) { events ->
+    val lyricsOpen = remember { mutableStateOf(false) }
+    LaunchedEffect(isExpanded) {
+        if (!isExpanded) {
+            queueOpen.value = false
+            lyricsOpen.value = false
+        }
+    }
+    PredictiveBackHandler(enabled = isExpanded && !queueOpen.value && !lyricsOpen.value) { events ->
         try {
             events.collect { event ->
                 expand.snapTo(
@@ -287,8 +302,8 @@ fun ExpandablePlayer(
             playerScope.launch { expand.animateTo(1f, expandSpec) }
         }
     }
-    androidx.activity.compose.BackHandler(enabled = isExpanded && queueOpen.value) {
-        queueOpen.value = false
+    androidx.activity.compose.BackHandler(enabled = isExpanded && (queueOpen.value || lyricsOpen.value)) {
+        if (queueOpen.value) queueOpen.value = false else lyricsOpen.value = false
     }
 
 
@@ -725,6 +740,9 @@ fun ExpandablePlayer(
                         )
                     }
                     MaterialTheme(colorScheme = playerColorScheme) {
+                    if (showAudioQuality) {
+                        AudioQualitySheet(viewModel = viewModel, onDismiss = { showAudioQuality = false })
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -780,6 +798,7 @@ fun ExpandablePlayer(
                             { index: Int -> viewModel.openLyricsShare(index) }
                         }
                         CompositionLocalProvider(
+                            LocalMixStyle provides playerStyle,
                             LocalPlayerStyleWheelController provides styleWheel,
                             LocalLyricLongPress provides lyricLongPress
                         ) {
@@ -794,8 +813,11 @@ fun ExpandablePlayer(
                                 LocalPlayerScrubInteraction provides scrubInteraction,
                                 LocalScrubReturnPoint provides scrubReturnPoint,
                                 LocalPlaybackSpeed provides playbackSpeed,
+                                LocalPlaybackAudioQuality provides audioQuality,
+                                LocalOpenAudioQuality provides openAudioQuality,
                                 LocalNowPlayingOptionsOpen provides nowPlayingOptionsOpen,
                                 LocalPlayerQueueOpen provides queueOpen,
+                                LocalPlayerLyricsOpen provides lyricsOpen,
                             ) {
                                 LandscapeNowPlaying(
                                     viewModel = viewModel,
@@ -840,8 +862,11 @@ fun ExpandablePlayer(
                             // The rate every style's bar extrapolates at between
                             // the service's once-a-second samples.
                             LocalPlaybackSpeed provides playbackSpeed,
+                            LocalPlaybackAudioQuality provides audioQuality,
+                            LocalOpenAudioQuality provides openAudioQuality,
                             LocalNowPlayingOptionsOpen provides nowPlayingOptionsOpen,
                             LocalPlayerQueueOpen provides queueOpen,
+                            LocalPlayerLyricsOpen provides lyricsOpen,
                         ) {
                         when (activeStyle) {
                             PlayerStyle.CLASSIC -> {
@@ -986,6 +1011,20 @@ fun ExpandablePlayer(
                             }
                             PlayerStyle.BLOSSOM -> {
                                 BlossomPlayerSheetContent(
+                                    viewModel = viewModel,
+                                    ambientBackground = ambientBackground,
+                                    onCollapse = { onExpandChange(false) },
+                                    onLoadMore = {
+                                        viewModel.loadMoreRecommendations()
+                                    },
+                                    onArtistClick = onArtistClick,
+                                    onWatchAsVideo = onWatchAsVideo,
+                                    onAlbumClick = onAlbumClick,
+                                    onOpenAlbum = onOpenAlbum
+                                )
+                            }
+                            PlayerStyle.CUSTOM -> {
+                                CustomPlayerSheetContent(
                                     viewModel = viewModel,
                                     ambientBackground = ambientBackground,
                                     onCollapse = { onExpandChange(false) },

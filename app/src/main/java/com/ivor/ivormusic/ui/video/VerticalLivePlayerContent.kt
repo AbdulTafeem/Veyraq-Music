@@ -255,6 +255,8 @@ fun VerticalLivePlayerContent(
             onToggleControls = onToggleControls,
             onSeekBackward = onSeekBackward,
             onSeekForward = onSeekForward,
+            onTogglePlayPause = onPlayPause,
+            isPlaying = isPlaying,
             onSpeedBoostStart = {
                 speedBeforeBoost = exoPlayer.playbackParameters.speed
                 exoPlayer.setPlaybackSpeed(2f)
@@ -547,7 +549,7 @@ fun VerticalLivePlayerContent(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(CircleShape)
+                                .clip(MaterialShapes.Cookie9Sided.toShape())
                                 .background(
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                         .copy(alpha = 0.85f)
@@ -770,7 +772,7 @@ private fun ChromeToggleButton(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(if (active) CircleShape else CircleShape)
+            .clip(if (active) MaterialShapes.Cookie9Sided.toShape() else CircleShape)
             .background(containerColor)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

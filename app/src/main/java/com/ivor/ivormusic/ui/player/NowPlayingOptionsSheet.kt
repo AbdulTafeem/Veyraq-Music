@@ -1,7 +1,6 @@
 package com.ivor.ivormusic.ui.player
 
 import com.ivor.ivormusic.ui.components.AdaptiveModalSheet
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
@@ -153,6 +153,7 @@ fun NowPlayingOptionsSheet(
     onWatchAsVideo: (() -> Unit)? = null,
 ) {
     var showPlaylists by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
 
     // The account's playlists are a network read, and seven of the eight styles
     // never asked for them - their picker listed local playlists only. Asking
@@ -168,6 +169,11 @@ fun NowPlayingOptionsSheet(
         return
     }
 
+    if (showShare) {
+        com.ivor.ivormusic.ui.share.SongShareSheet(song = song, onDismiss = onDismiss)
+        return
+    }
+
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = com.ivor.ivormusic.util.rememberKodaHaptics()
@@ -177,6 +183,9 @@ fun NowPlayingOptionsSheet(
     val lyrics by viewModel.lyricsResult.collectAsState()
     // Off by default; Settings, Playback turns it on.
     val pitchControl by remember(context) { ThemePreferences(context) }.pitchControlEnabled.collectAsState()
+    // Which player this menu belongs to decides how the layout editor opens:
+    // on the layout in use, or on a new one started from this style.
+    val playerStyle by remember(context) { ThemePreferences(context) }.playerStyle.collectAsState()
     val hasShareableLyrics = (lyrics as? com.ivor.ivormusic.data.LyricsResult.Success)
         ?.lines?.any { it.text.isNotBlank() } == true
     val likedIds by viewModel.likedSongIds.collectAsState()
@@ -195,8 +204,10 @@ fun NowPlayingOptionsSheet(
     val album = song.album
         .takeIf { !isUnknownAlbum(it) }
         ?.takeIf { song.source == SongSource.LOCAL }
-    val shareUrl = "https://music.youtube.com/watch?v=${song.id}"
-        .takeIf { song.source == SongSource.YOUTUBE }
+    // A stream always has its own link to share; a device file can still be
+    // found on other services by its title and artist.
+    val canShare = song.source == SongSource.YOUTUBE ||
+        (song.title.isNotBlank() && !com.ivor.ivormusic.data.isUnknownArtist(song.artist))
 
     // A stream's album arrives as a link on some rows and not others. When
     // the song itself carries none, one music /next call names it; device
@@ -344,21 +355,12 @@ fun NowPlayingOptionsSheet(
                         }
                     )
                 }
-                if (shareUrl != null) add { modifier ->
+                if (canShare) add { modifier ->
                     OptionUtility(
                         icon = Icons.Rounded.Share,
                         label = stringResource(R.string.action_share),
                         modifier = modifier,
-                        onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, shareUrl)
-                            }
-                            context.startActivity(
-                                Intent.createChooser(send, context.getString(R.string.action_share))
-                            )
-                            onDismiss()
-                        }
+                        onClick = { showShare = true }
                     )
                 }
                 // For a song that stalls, sounds wrong or keeps failing: a new
@@ -507,6 +509,35 @@ fun NowPlayingOptionsSheet(
                         onClick = {
                             onDismiss()
                             viewModel.openStandby()
+                        }
+                    )
+                    // The player itself, laid out by hand. From a built-in
+                    // style it starts a new layout from the closest preset.
+                    OptionRowDivider()
+                    val isCustom = playerStyle == com.ivor.ivormusic.data.PlayerStyle.CUSTOM
+                    OptionRow(
+                        icon = Icons.Rounded.DashboardCustomize,
+                        title = stringResource(if (isCustom) R.string.cpl_edit_layout else R.string.cpl_make_own),
+                        subtitle = if (isCustom) null else stringResource(R.string.cpl_make_own_sub),
+                        trailing = OptionRowTrailing.CHEVRON,
+                        onClick = {
+                            onDismiss()
+                            val store = com.ivor.ivormusic.data.playerlayout.PlayerLayoutStore(context)
+                            val active = com.ivor.ivormusic.data.playerlayout.PlayerLayoutStore.active(
+                                store.layouts.value, store.activeId.value
+                            )
+                            com.ivor.ivormusic.ui.playerlayout.PlayerLayoutEditorBus.open(
+                                if (isCustom && active != null) {
+                                    com.ivor.ivormusic.ui.playerlayout.LayoutEditorRequest.Gallery(active.id)
+                                } else {
+                                    com.ivor.ivormusic.ui.playerlayout.LayoutEditorRequest.New(
+                                        preset = com.ivor.ivormusic.data.playerlayout.PlayerLayoutPresets
+                                            .forStyle(playerStyle),
+                                        // Straight onto this player, its parts ready to swap.
+                                        choose = false,
+                                    )
+                                }
+                            )
                         }
                     )
                 }
@@ -910,3 +941,16 @@ internal val LocalPlayerQueueOpen = compositionLocalOf<MutableState<Boolean>?> {
 @Composable
 internal fun rememberPlayerQueueOpen(): MutableState<Boolean> =
     LocalPlayerQueueOpen.current ?: remember { mutableStateOf(false) }
+
+/**
+ * Whether the expanded player is showing its lyrics in place of the cover.
+ * Hoisted into [ExpandablePlayer] like [LocalPlayerQueueOpen], so back closes
+ * the lyrics and returns to the cover instead of collapsing the player. Each
+ * style kept this as its own `remember` before, out of the container's sight,
+ * so back went straight past it.
+ */
+internal val LocalPlayerLyricsOpen = compositionLocalOf<MutableState<Boolean>?> { null }
+
+@Composable
+internal fun rememberPlayerLyricsOpen(): MutableState<Boolean> =
+    LocalPlayerLyricsOpen.current ?: remember { mutableStateOf(false) }

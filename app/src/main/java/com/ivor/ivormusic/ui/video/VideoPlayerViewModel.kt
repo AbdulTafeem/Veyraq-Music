@@ -563,7 +563,7 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
     private val downloadedCaptions = com.ivor.ivormusic.data.DownloadedCaptionStore(context)
 
     /**
-     * Whether a locally played id is one of Veyraq's own downloads rather than a
+     * Whether a locally played id is one of Koda's own downloads rather than a
      * device file or a file opened from outside: those carry a prefix, a
      * download keeps the YouTube id it was saved under.
      */
@@ -1453,6 +1453,16 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             .build()
+        // Through Smooth motion's or the shaders' effect graph, the re-enabled
+        // decoder's first frames never reach the graph's input; it waits half a
+        // second, declares the stream ended ("Forcing EOS") and draws nothing
+        // more, so a phone unlocked mid-video played the sound over a black
+        // picture. A seek to where it already is flushes the graph and starts
+        // it again. Without the graph the decoder draws straight to the new
+        // surface and needs nothing.
+        if (playerHasEffectGraph()) {
+            player.seekTo(player.currentMediaItemIndex, player.currentPosition)
+        }
     }
 
     /**
@@ -1893,7 +1903,7 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
     }
 
     /**
-     * Play completed downloads through Veyraq's normal video surface. The queue
+     * Play completed downloads through Koda's normal video surface. The queue
      * is a snapshot, matching online playlist playback, and every source stays
      * a content/file URI so advancing never performs network resolution.
      */
@@ -1914,14 +1924,14 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
     }
 
     /**
-     * Play the device's own video files through Veyraq's video player.
+     * Play the device's own video files through Koda's video player.
      *
      * The whole list becomes the queue, matching how a playlist behaves and how
      * downloads already behave: opening the third clip in a folder and having
      * playback stop at the end of it is not what tapping into a folder means.
      *
      * Track selection is allowed here and not for downloads, because a
-     * downloaded file is one video and one audio rendition that Veyraq muxed
+     * downloaded file is one video and one audio rendition that Koda muxed
      * itself - there is nothing to choose between - while a file from the
      * gallery can carry any number of audio and subtitle tracks.
      */
@@ -1975,7 +1985,7 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
     }
 
     /**
-     * Play a video file handed to Veyraq from outside - an "open with", or a
+     * Play a video file handed to Koda from outside - an "open with", or a
      * video shared into the app.
      *
      * A URI that resolves back to a MediaStore row is treated as an ordinary
@@ -2997,7 +3007,7 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
      * Captions are not part of it. They used to be sideloaded here as a text
      * track, which made every CC toggle a media-source rebuild: the video and
      * audio were torn down and refetched from the network just to add or drop a
-     * subtitle. Veyraq renders cues itself instead - see [setCaptionTrack] - so
+     * subtitle. Koda renders cues itself instead - see [setCaptionTrack] - so
      * this only ever deals with video and audio.
      */
     private fun loadQuality(quality: VideoQuality) {
@@ -3841,20 +3851,49 @@ class VideoPlayerViewModel(application: android.app.Application) : AndroidViewMo
                 else -> current.isSubscribed
             }
         )
+        // The bell appears with the optimistic subscribe, but its params were
+        // served while the account was not subscribed. Hold it disabled until
+        // the page has been read again (see refreshBellsAfterSubscribe).
+        val refreshesBell = subscribe && writesRemote
+        if (refreshesBell) _bellWrites.value = _bellWrites.value + channelId
         viewModelScope.launch {
-            val ok = subscriptionActions.setSubscribed(
-                channel = LocalSubscription(
-                    channelId = channelId,
-                    name = video?.channelName?.takeIf { it.isNotBlank() } ?: channelId,
-                    avatarUrl = video?.channelIconUrl
-                ),
-                subscribe = subscribe,
-                remotelySubscribed = current.isSubscribed
-            )
-            if (!ok && _engagement.value?.videoId == current.videoId) {
-                _engagement.value = _engagement.value?.copy(isSubscribed = current.isSubscribed)
+            try {
+                val ok = subscriptionActions.setSubscribed(
+                    channel = LocalSubscription(
+                        channelId = channelId,
+                        name = video?.channelName?.takeIf { it.isNotBlank() } ?: channelId,
+                        avatarUrl = video?.channelIconUrl
+                    ),
+                    subscribe = subscribe,
+                    remotelySubscribed = current.isSubscribed
+                )
+                if (!ok && _engagement.value?.videoId == current.videoId) {
+                    _engagement.value = _engagement.value?.copy(isSubscribed = current.isSubscribed)
+                }
+                if (ok && refreshesBell) refreshBellsAfterSubscribe(current.videoId)
+            } finally {
+                if (refreshesBell) _bellWrites.value = _bellWrites.value - channelId
             }
         }
+    }
+
+    /**
+     * Read the watch page again once an account subscribe has landed, and take
+     * its bells.
+     *
+     * The bell params are minted per channel, level and surface, and the ones
+     * in hand came from a page read before the subscribe. Every bell write
+     * made with them right after subscribing came back HTTP 400 in a 5.4 bug
+     * report, while the same write from a page loaded already subscribed is
+     * the verified path. Reading the page again also gives the level YouTube
+     * actually starts a new subscription on, rather than whatever the
+     * unsubscribed page had marked. A failed read keeps the bells there were.
+     */
+    private suspend fun refreshBellsAfterSubscribe(videoId: String) {
+        val fresh = youtubeRepository.getVideoEngagement(videoId) ?: return
+        val now = _engagement.value ?: return
+        if (now.videoId != videoId || fresh.bells.isEmpty()) return
+        _engagement.value = now.copy(bells = now.bells + fresh.bells)
     }
 
     // ---------------- Comments ----------------

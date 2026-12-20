@@ -233,6 +233,7 @@ private data class TabRequest(val tab: Int, val videoMode: Boolean)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 fun HomeScreen(
+    recapViewModel: com.ivor.ivormusic.ui.recap.RecapViewModel? = null,
     onSongClick: (Song) -> Unit,
     playerViewModel: PlayerViewModel,
     viewModel: HomeViewModel = viewModel(),
@@ -2720,10 +2721,10 @@ fun YourMixContent(
                     alpha = if (visible) 1f else 0f
                     translationY = if (visible) 0f else 40f
                 }) {
+                    var shapesIntroPlayed by remember { mutableStateOf(false) }
+                    val weekListening by viewModel.weekListening.collectAsState()
                     if (wideHero) {
-                        // Title, actions and the next songs beside the
-                        // collage, rather than stacked above it.
-                        ClassicWideMixHero(
+                        ShapesWideMixHero(
                             songs = songs,
                             isLoading = isInitialLoading,
                             skeletonAlpha = skeletonAlpha,
@@ -2731,15 +2732,18 @@ fun YourMixContent(
                             onSpinClick = onSpinClick,
                             onSongClick = onSongClick,
                             onSongLongPress = onSongLongPress,
-                            maxCollageHeight = collageRoom
+                            maxCollageHeight = collageRoom,
+                            animateIntro = !shapesIntroPlayed,
+                            onIntroPlayed = { shapesIntroPlayed = true },
+                            weekListening = weekListening
                         )
-                    } else HeroSection(
+                    } else ShapesMixHero(
                         songs = songs,
+                        isLoading = isInitialLoading,
+                        skeletonAlpha = skeletonAlpha,
                         onPlayClick = onPlayClick,
                         onSpinClick = onSpinClick,
-                        isDarkMode = isDarkMode,
-                        isLoading = isInitialLoading,
-                        skeletonAlpha = skeletonAlpha
+                        weekListening = weekListening
                     )
                 }
             }
@@ -2750,7 +2754,7 @@ fun YourMixContent(
                 item(key = "ready-offline") {
                     Column {
                         Spacer(modifier = Modifier.height(24.dp))
-                        JumpBackInSection(
+                        ShapesSongPills(
                             songs = offlineSongs,
                             onSongClick = onOfflineSongClick,
                             onSongLongPress = onSongLongPress,
@@ -2763,24 +2767,19 @@ fun YourMixContent(
             }
 
             // The wide hero already carries the collage.
-            if (!wideHero) item {
-                if (isInitialLoading) {
-                    OrganicSongLayoutSkeleton(skeletonAlpha = skeletonAlpha)
-                } else if (songs.isNotEmpty()) {
-                    var visible by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); visible = true }
-                    Box(Modifier.graphicsLayer {
-                        alpha = if (visible) 1f else 0f
-                        scaleX = if (visible) 1f else 0.9f
-                        scaleY = if (visible) 1f else 0.9f
-                    }) {
-                        OrganicSongLayout(
-                            songs = songs,
-                            onSongClick = onSongClick,
-                            onSongLongPress = onSongLongPress
-                        )
-                    }
-                }
+            if (!wideHero) item(key = "collage") {
+                var shapesCollageIntroPlayed by remember { mutableStateOf(false) }
+                ShapesCollage(
+                    songs = songs,
+                    isLoading = isInitialLoading,
+                    skeletonAlpha = skeletonAlpha,
+                    onSongClick = onSongClick,
+                    onSongLongPress = onSongLongPress,
+                    maxHeight = Dp.Infinity,
+                    animateIntro = !shapesCollageIntroPlayed,
+                    onIntroPlayed = { shapesCollageIntroPlayed = true },
+                    modifier = Modifier.padding(top = 20.dp)
+                )
             }
             
             item {
@@ -2817,7 +2816,7 @@ fun YourMixContent(
             // absent for someone with no playlists, rather than an empty title.
             item {
                 if (!isInitialLoading) {
-                    PlaylistsShelfSection(
+                    ShapesPlaylistShelf(
                         title = stringResource(R.string.spotlight_your_playlists),
                         playlists = ownPlaylists,
                         onPlaylistClick = onPlaylistClick,
@@ -2830,7 +2829,7 @@ fun YourMixContent(
 
             item {
                 if (!isInitialLoading) {
-                    TopArtistsSection(
+                    ShapesArtists(
                         artists = topArtists,
                         photos = artistPhotos,
                         onArtistClick = onArtistClick
@@ -2844,7 +2843,7 @@ fun YourMixContent(
             // still some of the best things to put on.
             item {
                 if (!isInitialLoading) {
-                    PlaylistsShelfSection(
+                    ShapesPlaylistShelf(
                         title = stringResource(R.string.home_section_mixes),
                         playlists = mixes,
                         onPlaylistClick = onPlaylistClick,
@@ -3955,7 +3954,7 @@ internal fun HomeSectionHeader(
  * entry to the user's likes on this Home.
  */
 @Composable
-fun PlaylistsShelfSection(
+fun ShapesPlaylistShelf(
     title: String,
     playlists: List<com.ivor.ivormusic.data.PlaylistDisplayItem>,
     onPlaylistClick: (com.ivor.ivormusic.data.PlaylistDisplayItem) -> Unit,
@@ -3978,11 +3977,7 @@ fun PlaylistsShelfSection(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (likedCount > 0) {
-                item(key = "liked_tile") {
-                    LikedSongsTile(count = likedCount, onClick = onLikedClick)
-                }
-            }
+            
             items(shown, key = { "playlist_${it.id}" }) { playlist ->
                 Column(
                     modifier = Modifier

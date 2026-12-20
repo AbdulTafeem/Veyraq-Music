@@ -40,6 +40,33 @@ data class PlayHistoryEntry(
     val heardMs: Long get() = listenedMs ?: duration
 }
 
+/**
+ * What Koda Cloud hears of the history: plays the listener removed, to clear
+ * on their other devices too (one play, [Removal.from] equal to [Removal.to];
+ * every play of a song; or everything, [Removal.songId] null), and a tick
+ * whenever a play is recorded or its heard time grows. A transient bus, not
+ * repository state: nothing is kept once it is told.
+ */
+object HistorySync {
+    data class Removal(val songId: String?, val from: Long, val to: Long)
+
+    private val _removals = kotlinx.coroutines.flow.MutableSharedFlow<Removal>(extraBufferCapacity = 64)
+    val removals: kotlinx.coroutines.flow.SharedFlow<Removal> = _removals
+
+    private val _played = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
+    val played: kotlinx.coroutines.flow.SharedFlow<Unit> = _played
+
+    fun emit(removal: Removal) {
+        _removals.tryEmit(removal)
+    }
+
+    fun played() {
+        _played.tryEmit(Unit)
+    }
+}
+
 @Serializable
 data class SongStats(
     val songId: String,
@@ -102,7 +129,7 @@ class StatsRepository(private val context: Context) {
      * measured time current with [updateListened]; null when nothing was
      * written (incognito, the debounce, a failed write).
      */
-    suspend fun addPlayEvent(song: Song, listenedMs: Long? = null): PlayHistoryEntry? = withContext(Dispatchers.IO) {
+    suspend fun addPlayEvent(song: Song, listenedMs: Long? = null, at: Long? = null): PlayHistoryEntry? = withContext(Dispatchers.IO) {
         // Incognito leaves no listening record, which is what makes the stats
         // screen and "recently played" honest about the session it describes.
         if (IncognitoMode.isEnabled(context)) return@withContext null
@@ -110,6 +137,10 @@ class StatsRepository(private val context: Context) {
             try {
                 val historyFile = historyFile()
                 val history = readHistory(historyFile)
+
+                // A play another device handed over (Koda Cloud's Play here)
+                // keeps the start its history key has, so it stays one play.
+                if (at != null) return@withLock addHandedPlay(historyFile, history, song, listenedMs, at)
 
                 // DEBOUNCE: Don't add the same song if it was added less than 10 seconds ago
                 // This prevents duplicate entries from media item resolution loops.
@@ -126,12 +157,13 @@ class StatsRepository(private val context: Context) {
                     album = song.album,
                     timestamp = System.currentTimeMillis(),
                     duration = song.duration,
-                    thumbnailUrl = song.thumbnailUrl ?: song.albumArtUri?.toString(),
+                    thumbnailUrl = song.thumbnailUrl ?: song.historyArtUri(),
                     source = song.source,
                     albumId = song.albumId,
                     listenedMs = listenedMs,
                 )
                 appendLine(historyFile, entry, history)
+                HistorySync.played()
                 entry
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -140,6 +172,47 @@ class StatsRepository(private val context: Context) {
                 null
             }
         }
+    }
+
+    /**
+     * A play started on another device, recorded under its start [at]: the
+     * play already here (synced from that device) gets the longer heard time,
+     * or a new one goes in its place by time. Caller holds [mutex].
+     */
+    private fun addHandedPlay(
+        historyFile: File,
+        history: List<PlayHistoryEntry>,
+        song: Song,
+        listenedMs: Long?,
+        at: Long,
+    ): PlayHistoryEntry {
+        val index = history.indexOfFirst { it.songId == song.id && it.timestamp == at }
+        if (index >= 0) {
+            val kept = history[index]
+            val updated = kept.copy(listenedMs = maxOf(kept.listenedMs ?: 0L, listenedMs ?: 0L))
+            if (updated != kept) writeHistory(historyFile, history.toMutableList().also { it[index] = updated })
+            HistorySync.played()
+            return updated
+        }
+        val entry = PlayHistoryEntry(
+            songId = song.id,
+            title = song.title,
+            artist = song.artist,
+            album = song.album,
+            timestamp = at,
+            duration = song.duration,
+            thumbnailUrl = song.thumbnailUrl ?: song.historyArtUri(),
+            source = song.source,
+            albumId = song.albumId,
+            listenedMs = listenedMs,
+        )
+        if ((history.firstOrNull()?.timestamp ?: Long.MIN_VALUE) > at) {
+            writeHistory(historyFile, (listOf(entry) + history).sortedByDescending { it.timestamp })
+        } else {
+            appendLine(historyFile, entry, history)
+        }
+        HistorySync.played()
+        return entry
     }
 
     /**
@@ -164,6 +237,7 @@ class StatsRepository(private val context: Context) {
                     updated[index] = updated[index].copy(listenedMs = listenedMs)
                     writeHistory(historyFile, updated)
                 }
+                HistorySync.played()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -281,6 +355,7 @@ class StatsRepository(private val context: Context) {
                     it.songId == songId && it.timestamp == timestamp
                 }
                 writeHistory(historyFile, remaining)
+                HistorySync.emit(HistorySync.Removal(songId, timestamp, timestamp))
                 remaining
             }
         }
@@ -295,6 +370,7 @@ class StatsRepository(private val context: Context) {
                 val historyFile = historyFile()
                 val remaining = readHistory(historyFile).filterNot { it.songId == songId }
                 writeHistory(historyFile, remaining)
+                HistorySync.emit(HistorySync.Removal(songId, 0L, System.currentTimeMillis()))
                 remaining
             }
         }
@@ -315,6 +391,38 @@ class StatsRepository(private val context: Context) {
             val historyFile = historyFile()
             if (historyFile.exists()) historyFile.delete()
             forget(historyFile)
+            HistorySync.emit(HistorySync.Removal(null, 0L, System.currentTimeMillis()))
+        }
+    }
+
+    /**
+     * Plays another of the listener's devices made, through Koda Cloud: added
+     * in time order, and a play already here (the same song at the same
+     * millisecond) left alone. Returns how many were new.
+     */
+    suspend fun mergeSynced(plays: List<PlayHistoryEntry>): Int = withContext(Dispatchers.IO) {
+        if (plays.isEmpty()) return@withContext 0
+        mutex.withLock {
+            val historyFile = historyFile()
+            val current = readHistory(historyFile)
+            val known = current.mapTo(HashSet()) { it.songId to it.timestamp }
+            val fresh = plays.filter { known.add(it.songId to it.timestamp) }
+            if (fresh.isNotEmpty()) writeHistory(historyFile, (current + fresh).sortedByDescending { it.timestamp })
+            fresh.size
+        }
+    }
+
+    /**
+     * A clear another device made, through Koda Cloud: the plays from [from]
+     * to [to] (inclusive) go, or only [songId]'s. Not told to [HistorySync]:
+     * it was already made elsewhere.
+     */
+    suspend fun applySyncedClear(from: Long, to: Long, songId: String?) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val historyFile = historyFile()
+            val current = readHistory(historyFile)
+            val remaining = current.filterNot { it.timestamp in from..to && (songId == null || it.songId == songId) }
+            if (remaining.size != current.size) writeHistory(historyFile, remaining)
         }
     }
 
@@ -533,3 +641,41 @@ data class GlobalStats(
     val currentStreakDays: Int = 0,
     val longestStreakDays: Int = 0
 )
+
+/**
+ * The cover link kept with a play. A koda-art: link names the song's file
+ * path, which history should not carry off the device when it syncs; such a
+ * song had no cover link before it existed either.
+ */
+private fun Song.historyArtUri(): String? =
+    albumArtUri?.takeUnless(LocalArtwork::isFileArt)?.toString()
+
+/**
+ * Each device song's cover by song id, for the screens drawn from history. A
+ * song found by scanning folders keeps no cover link in its plays (see
+ * [historyArtUri]), so Statistics, the profile and Recap take its cover from
+ * the scanned library, as the History page does.
+ */
+fun libraryCovers(songs: List<Song>): Map<String, String> = buildMap {
+    for (song in songs) {
+        if (song.source == SongSource.LOCAL) song.albumArtUri?.let { put(song.id, it.toString()) }
+    }
+}
+
+/** These plays with each device song's missing cover filled from [covers]. For showing only: never written back. */
+fun List<PlayHistoryEntry>.withLibraryCovers(covers: Map<String, String>): List<PlayHistoryEntry> =
+    if (covers.isEmpty()) this else map { entry ->
+        if (entry.thumbnailUrl == null && entry.source == SongSource.LOCAL) {
+            covers[entry.songId]?.let { entry.copy(thumbnailUrl = it) } ?: entry
+        } else entry
+    }
+
+/** These statistics with each device song's missing cover filled from [covers]. */
+fun GlobalStats.withLibraryCovers(covers: Map<String, String>): GlobalStats =
+    if (covers.isEmpty()) this else copy(
+        topSongs = topSongs.map { song ->
+            if (song.thumbnailUrl == null && song.source == SongSource.LOCAL) {
+                covers[song.songId]?.let { song.copy(thumbnailUrl = it) } ?: song
+            } else song
+        }
+    )

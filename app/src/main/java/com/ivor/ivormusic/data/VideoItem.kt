@@ -94,6 +94,16 @@ data class VideoItem(
      * in the way. Read from the card's own badge or shape, never guessed (#379).
      */
     val access: VideoAccess? = null,
+    /**
+     * When this entry went into watch history, so a history search can say
+     * when each result was watched. Koda's own store sets it on every watch;
+     * an account history page gives only the day it filed the video under
+     * ([watchedAtDayOnly]). Null where neither is known, which is every
+     * surface other than history.
+     */
+    val watchedAtMs: Long? = null,
+    /** True when [watchedAtMs] names a day (midday of it) rather than a moment. */
+    val watchedAtDayOnly: Boolean = false,
 ) {
     /**
      * Destination understood by the channel screen.
@@ -566,7 +576,7 @@ enum class YouTubeAudioTrackKind {
  * original), each tagged `audioTrack {id: "de.3", displayName, audioIsDefault}`
  * and `xtags` {acont: dubbed, lang: de}. The URLs are plain and ranged reads are
  * served to the end of the file; the original stays `audioIsDefault` whatever
- * `hl` says, so which track plays is entirely Veyraq's choice.
+ * `hl` says, so which track plays is entirely Koda's choice.
  */
 data class YouTubeAudioTrack(
     /** YouTube's track id, e.g. "de.3" or "en-US.4"; stable across URL refreshes. */

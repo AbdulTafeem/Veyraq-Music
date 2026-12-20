@@ -19,11 +19,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.VpnLock
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -62,6 +68,7 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Favorite
@@ -201,7 +208,7 @@ internal fun buildSettingsSearchIndex(
 
     entry(
         "lyrics_providers", stringResource(R.string.lyrics_settings_title), "Lyrics", Icons.Rounded.MusicNote,
-        listOf("lyrics", "providers", "priority", "order", "karaoke", "synced", "plain text", "offline", "YouLyPlus", "BetterLyrics", "NetEase", "SimpMusic", "LRCLIB", "KuGou", "Unison")
+        listOf("lyrics", "providers", "priority", "order", "karaoke", "synced", "plain text", "offline", "YouLyPlus", "BetterLyrics", "LRCLIB", "KuGou", "Unison")
     ) { onOpenPage(SettingsPage.LYRICS) }
     entry(
         "lyrics_appearance", stringResource(R.string.lyrics_look_title), stringResource(R.string.settings_customization), Icons.Rounded.MusicNote,
@@ -222,6 +229,11 @@ internal fun buildSettingsSearchIndex(
         listOf("lastfm", "last.fm", "scrobble", "scrobbling", "sync", "api key", "login", "listening history")) {
         onOpenPage(SettingsPage.LASTFM)
     }
+    entry("listenbrainz", stringResource(R.string.listenbrainz_title), "ListenBrainz", Icons.Rounded.Headphones,
+        listOf("listenbrainz", "listen brainz", "musicbrainz", "metabrainz", "scrobble", "scrobbling", "listens",
+            "token", "user token", "listening history")) {
+        onOpenPage(SettingsPage.LISTENBRAINZ)
+    }
 
     // Account
     entry(
@@ -233,6 +245,10 @@ internal fun buildSettingsSearchIndex(
         listOf("history", "watched", "incognito", "private", "tracking")
     ) { onOpenPage(SettingsPage.ACCOUNT) }
     entry(
+        "sync_threshold", stringResource(R.string.sp_sync_threshold), "Account", Icons.Rounded.Timer,
+        listOf("sync", "threshold", "history", "seconds", "count", "play", "report", "youtube")
+    ) { onOpenPage(SettingsPage.ACCOUNT) }
+    entry(
         "cookies", stringResource(R.string.sp_replace_session_cookies), "Account", Icons.Rounded.Cookie,
         listOf("cookie", "session", "token", "auth", "stale", "expired")
     ) { onOpenPage(SettingsPage.ACCOUNT) }
@@ -240,6 +256,10 @@ internal fun buildSettingsSearchIndex(
         "sign_out", stringResource(R.string.sign_out), "Account", Icons.AutoMirrored.Rounded.Logout,
         listOf("logout", "log out", "disconnect", "remove account")
     ) { onOpenPage(SettingsPage.ACCOUNT) }
+    entry(
+        "koda_cloud", stringResource(R.string.cloud_title), "Veyraq Cloud", Icons.Rounded.Cloud,
+        listOf("cloud", "sync", "devices", "pair", "iphone", "mac", "windows", "recovery", "encrypted", "end-to-end")
+    ) { onOpenPage(SettingsPage.KODA_CLOUD) }
 
     // Customization
     entry(
@@ -248,6 +268,10 @@ internal fun buildSettingsSearchIndex(
             "video", "gesture", "swipe", "brightness", "volume", "hold", "long press", "2x", "speed up",
             "fast forward", "disable gestures", "accidental"
         )
+    ) { onOpenPage(SettingsPage.VIDEO_PLAYER) }
+    entry(
+        "video_double_tap_pause", stringResource(R.string.cz_video_double_tap_pause), stringResource(R.string.cz_video_player), Icons.Rounded.PlayCircle,
+        listOf("double tap", "double-tap", "middle", "centre", "center", "pause", "play", "tap to pause")
     ) { onOpenPage(SettingsPage.VIDEO_PLAYER) }
     entry(
         "video_hold_rate", stringResource(R.string.cz_video_hold_rate), stringResource(R.string.cz_video_player), Icons.Rounded.PlayCircle,
@@ -293,6 +317,13 @@ internal fun buildSettingsSearchIndex(
         )
     ) { onOpenPage(SettingsPage.STANDBY) }
     entry(
+        "festive_snow", stringResource(R.string.festive_snow_title), stringResource(R.string.settings_customization), Icons.Rounded.AcUnit,
+        listOf(
+            "snow", "snowflakes", "festive", "christmas", "xmas", "holiday", "holidays", "winter",
+            "december", "seasonal", "tilt", "decoration"
+        )
+    ) { onOpenPage(SettingsPage.FESTIVE_SNOW) }
+    entry(
         "standby_suggest", stringResource(R.string.cz_standby_suggest), stringResource(R.string.standby_title), Icons.Rounded.BatteryChargingFull,
         listOf("charging", "charger", "suggest", "offer", "sideways", "landscape", "set down")
     ) { onOpenPage(SettingsPage.STANDBY) }
@@ -308,7 +339,7 @@ internal fun buildSettingsSearchIndex(
         "video_shaders_picture", stringResource(R.string.sp_video_shaders_picture), stringResource(R.string.sp_video_shaders), Icons.Rounded.Contrast,
         listOf(
             "sharpen", "sharpness", "upscale", "upscaling", "cas", "enhance", "detail",
-            "brightness", "contrast", "saturation", "colour", "color", "picture"
+            "brightness", "highlights", "highlight", "contrast", "saturation", "colour", "color", "picture"
         )
     ) { onOpenPage(SettingsPage.VIDEO_SHADERS) }
     entry(
@@ -542,6 +573,11 @@ internal fun buildSettingsSearchIndex(
         listOf("queue", "autoplay", "radio", "recommended", "keep playing", "endless")
     ) { onOpenPage(SettingsPage.PLAYBACK) }
     entry(
+        "queue_skip_recent", stringResource(R.string.sp_queue_skip_recent), stringResource(R.string.settings_playback_and_quality),
+        Icons.AutoMirrored.Rounded.QueueMusic,
+        listOf("repeat", "repeating", "same songs", "already played", "heard", "duplicates", "radio", "autoplay", "queue")
+    ) { onOpenPage(SettingsPage.PLAYBACK) }
+    entry(
         "pitch_control", stringResource(R.string.sp_pitch_control), stringResource(R.string.settings_playback_and_quality),
         Icons.Rounded.GraphicEq,
         listOf("pitch", "key", "semitone", "transpose", "karaoke", "tune", "lower", "higher")
@@ -614,11 +650,6 @@ internal fun buildSettingsSearchIndex(
     ) { onOpenPage(SettingsPage.PLAYBACK) }
     // Lives on Appearance now: haptics answer every touch in the app, not
     // playback, so both the row and this entry moved.
-    entry(
-        "glass_nav_mini_player", "Glass navigation and mini player", stringResource(R.string.settings_appearance),
-        Icons.Rounded.AutoAwesome,
-        listOf("glass", "liquid glass", "navigation", "nav bar", "mini player", "translucent", "blur", "frosted")
-    ) { onOpenPage(SettingsPage.APPEARANCE) }
     entry(
         "haptics", "Haptics", stringResource(R.string.settings_appearance),
         Icons.Rounded.Vibration,
@@ -778,6 +809,10 @@ internal fun buildSettingsSearchIndex(
         listOf("lyrics", "lrc", "offline lyrics", "download lyrics", "synced lyrics")
     ) { onOpenPage(SettingsPage.STORAGE) }
     entry(
+        "download_lyrics_files", stringResource(R.string.sp_download_lyrics_files), "Storage and cache", Icons.Rounded.GraphicEq,
+        listOf("lrc", "lrc files", "lyrics files", "sidecar", "documents", "other players", "poweramp")
+    ) { onOpenPage(SettingsPage.STORAGE) }
+    entry(
         "cache_music", stringResource(R.string.sp_cache_music), "Storage and cache", Icons.Rounded.Save,
         listOf("cache", "store", "replay", "offline songs", "music", "buffer")
     ) { onOpenPage(SettingsPage.STORAGE) }
@@ -877,7 +912,41 @@ internal fun buildSettingsSearchIndex(
         listOf("seek", "skip ahead", "rewind", "fast forward", "10 seconds", "double tap", "cover", "artwork", "jump")
     ) { onOpenPage(SettingsPage.GESTURES) }
 
+    // System: proxy
+    entry(
+        "proxy", stringResource(R.string.proxy_title), "System", Icons.Rounded.VpnLock,
+        listOf(
+            "proxy", "socks", "socks5", "socks 5", "http proxy", "https proxy", "proxy server",
+            "vpn", "region", "country", "blocked", "not available in your country", "geo",
+            "geoblock", "unblock", "privacy", "hide ip", "ip address", "anonymous", "tor",
+            "shadowsocks", "network", "connection", "add proxy", "test proxy", "proxy list"
+        )
+    ) { onOpenPage(SettingsPage.PROXY) }
+    entry(
+        "proxy_fallback", stringResource(R.string.proxy_fallback), "Proxy", Icons.Rounded.Block,
+        listOf("proxy down", "proxy offline", "kill switch", "killswitch", "leak", "go direct", "block")
+    ) { onOpenPage(SettingsPage.PROXY) }
+    entry(
+        "proxy_bypass", stringResource(R.string.proxy_bypass), "Proxy", Icons.Rounded.Lan,
+        listOf("bypass", "exclude", "direct", "no proxy", "local network", "lan", "home server", "VEYRAQ cloud")
+    ) { onOpenPage(SettingsPage.PROXY) }
+    entry(
+        "proxy_paste", stringResource(R.string.proxy_paste), "Proxy", Icons.Rounded.ContentPaste,
+        listOf("import proxies", "paste proxy", "proxy link", "socks link", "bulk", "list of proxies")
+    ) { onOpenPage(SettingsPage.PROXY) }
+
     // Advanced
+    entry(
+        "lossless", stringResource(R.string.lossless_title), "Advanced", Icons.Rounded.GraphicEq,
+        listOf(
+            "lossless", "flac", "hi-res", "hires", "hi res", "cd quality", "24-bit", "24 bit",
+            "audiophile", "bit perfect", "server", "lossless server", "lossless download",
+            "lossless streaming", "high quality", "best quality", "audio quality",
+            "kept songs", "lossless cache", "offline lossless", "verify quality", "spectrum",
+            "servers", "add server", "lossless servers", "backup server", "server order",
+            "server priority", "test server", "what is a lossless server"
+        )
+    ) { onOpenPage(SettingsPage.LOSSLESS) }
     entry(
         "compat_scan", stringResource(R.string.sp_high_compat_scanning), "Advanced", Icons.Rounded.Security,
         listOf(

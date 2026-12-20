@@ -1,7 +1,4 @@
 package com.ivor.ivormusic.ui.components
-import com.ivor.ivormusic.ui.theme.LocalGlassQuality
-import com.ivor.ivormusic.ui.theme.LocalGlassTokens
-import com.ivor.ivormusic.ui.theme.toGlassTokens
 import androidx.compose.ui.res.stringResource
 import com.ivor.ivormusic.R
 
@@ -43,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -76,19 +74,19 @@ fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Lets a screen that opens the field on purpose put the keyboard up with it. */
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null
 ) {
     val focusManager = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
 
-    val searchTokens = LocalGlassTokens.current ?: MaterialTheme.colorScheme.toGlassTokens(quality = LocalGlassQuality.current)
-    com.ivor.ivormusic.ui.theme.GlassCapsule(tokens = searchTokens,
-        modifier = modifier.fillMaxWidth(),
-    ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .heightIn(min = 56.dp)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -125,7 +123,15 @@ fun SearchField(
                 interactionSource = interactionSource,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (focusRequester != null) {
+                            Modifier.focusRequester(focusRequester)
+                        } else {
+                            Modifier
+                        }
+                    )
             )
         }
 
@@ -151,7 +157,6 @@ fun SearchField(
                 )
             }
         }
-    }
     }
 }
 

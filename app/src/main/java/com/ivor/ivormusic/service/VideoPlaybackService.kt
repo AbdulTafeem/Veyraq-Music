@@ -300,6 +300,8 @@ class VideoPlaybackService : MediaSessionService() {
                 // MusicService already owns the default (empty) one.
                 .setId(SESSION_ID)
                 .setSessionActivity(sessionIntent)
+                // Thumbnails for the notification follow the proxy settings.
+                .setBitmapLoader(com.ivor.ivormusic.data.proxy.ProxyMedia.sessionBitmapLoader(this))
                 .setCallback(VideoSessionCallback())
                 .setCustomLayout(seekLayout())
                 .build()
@@ -313,7 +315,7 @@ class VideoPlaybackService : MediaSessionService() {
         queuePlayer = published
         // Explicit, not incidental: Media3 registers a session automatically
         // only when a MediaController binds and onGetSession answers. Nothing in
-        // Veyraq binds to this service - the ViewModel already has the player - so
+        // Koda binds to this service - the ViewModel already has the player - so
         // without this the session would exist and the notification would never
         // be posted.
         addSession(built)

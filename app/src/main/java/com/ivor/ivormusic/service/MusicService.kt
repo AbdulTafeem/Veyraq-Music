@@ -38,7 +38,7 @@ import com.ivor.ivormusic.MainActivity
 import android.media.audiofx.AudioEffect
 import com.ivor.ivormusic.data.CacheManager
 import com.ivor.ivormusic.data.DownloadRepository
-import com.ivor.ivormusic.data.AudioProfileStore
+import com.ivor.ivormusic.service.automix.MixAnalysisStore
 import com.ivor.ivormusic.data.TrackLoudnessStore
 import com.ivor.ivormusic.data.LikedSongsRepository
 import com.ivor.ivormusic.data.MusicQueueItem
@@ -95,7 +95,7 @@ class MusicService : MediaLibraryService() {
     private lateinit var youtubeRepository: YouTubeRepository
     private lateinit var downloadRepository: DownloadRepository
     private lateinit var themePreferences: ThemePreferences
-    private lateinit var audioProfileStore: AudioProfileStore
+    private lateinit var mixAnalysisStore: MixAnalysisStore
     private val likedSongsRepository by lazy { LikedSongsRepository(this) }
     private val statsRepository by lazy { StatsRepository(this) }
     private val songRepository by lazy { SongRepository(this) }
@@ -128,14 +128,27 @@ class MusicService : MediaLibraryService() {
         },
     )
 
+    /** See [LosslessStreamSource]. */
+    private val losslessStreams by lazy { LosslessStreamSource(this) }
+
+    /**
+     * A new proxy is a new address to YouTube, and stream addresses are tied
+     * to the one that asked for them: the known ones are dropped and resolved
+     * again through the new route.
+     */
+    private val proxyRouteListener: () -> Unit = { streamResolver.forgetAllUrls() }
+
     /** See [MusicStreamResolver]. */
-    private val streamResolver = MusicStreamResolver(
-        resolveScope = resolveScope,
-        youtube = { youtubeRepository },
-        downloadedSongs = { downloadRepository.downloadedSongs.value },
-        cacheEnabled = { isCacheEnabled },
-        cachedSong = { browseTree.cachedSong(it) },
-    )
+    private val streamResolver by lazy {
+        MusicStreamResolver(
+            resolveScope = resolveScope,
+            youtube = { youtubeRepository },
+            downloadedSongs = { downloadRepository.downloadedSongs.value },
+            cacheEnabled = { isCacheEnabled },
+            cachedSong = { browseTree.cachedSong(it) },
+            lossless = losslessStreams,
+        )
+    }
 
     /** See [StreamCacheWarmer]. */
     private val streamWarmer by lazy {
@@ -152,7 +165,7 @@ class MusicService : MediaLibraryService() {
         AutoMixProfiling(
             context = this,
             ioScope = resolveScope,
-            store = { audioProfileStore },
+            store = { mixAnalysisStore },
             cacheFactory = { cacheDataSourceFactory },
             enabled = { isCrossfadeEnabled && isAutoMixEnabled },
         )
@@ -167,6 +180,7 @@ class MusicService : MediaLibraryService() {
             youtube = { youtubeRepository },
             forgetWarmed = { streamWarmer.clear() },
             announce = ::announcePlaybackFailure,
+            losslessFailed = { losslessStreams.playbackFailed(it) },
         )
     }
 
@@ -205,18 +219,26 @@ class MusicService : MediaLibraryService() {
     /** See [RequestedMediaItems]. */
     private val requestedItems by lazy { RequestedMediaItems(serviceScope, browseTree) }
 
+    /** Which controllers may browse and send Koda's commands; see [ControllerTrust]. */
+    private val controllerTrust by lazy { ControllerTrust(this) }
+
     /** See [ListeningRecorder]. Writes on the IO scope; sampled from the main loop. */
     private val listeningRecorderLazy = lazy {
         ListeningRecorder(stats = statsRepository, preferences = themePreferences, scope = resolveScope)
     }
     private val listeningRecorder by listeningRecorderLazy
 
+    /** See [AccountPlayReporter]. Sampled from the main loop beside the listening history. */
+    private val accountPlayReporter by lazy {
+        AccountPlayReporter(preferences = themePreferences, scope = resolveScope, youtube = { youtubeRepository })
+    }
+
     /** See [AutomaticCrossfades]. */
     private val automaticCrossfades by lazy {
         AutomaticCrossfades(
             scope = serviceScope,
             engine = { engine },
-            profiles = { audioProfileStore },
+            analyses = { mixAnalysisStore },
             settings = {
                 AutomaticCrossfades.Settings(
                     crossfade = isCrossfadeEnabled,
@@ -286,6 +308,45 @@ class MusicService : MediaLibraryService() {
     private var arranging = false
 
     /**
+     * True from a Koda Cloud handoff's [CMD_ADOPT_HANDOFF_ORDER] until its
+     * queue lands: shuffle turning on for it must not shuffle the old queue,
+     * since the new one arrives already in its handed-over order.
+     */
+    private var adoptingHandoff = false
+
+    /** What Koda Cloud's live connection reads and drives while this service runs. */
+    private val livePlayback = object : com.ivor.ivormusic.cloud.LivePlayback {
+        override val player: Player get() = this@MusicService.player
+        override val rate: Float get() = playbackSpeed
+        override fun skip(forward: Boolean) = requestManualSkip(forward = forward)
+        override fun unshuffledOrder(): List<String>? = queueShuffle.unshuffledOrder()
+
+        override fun handOverPlay(): com.ivor.ivormusic.cloud.CloudLive.HandedPlay? {
+            val (started, heard) = listeningRecorder.handOver() ?: return null
+            // Both asked, so neither scrobbles it from now.
+            val lastFm = lastFmTracker?.handOver() == true
+            val listenBrainz = listenBrainzTracker?.handOver() == true
+            return com.ivor.ivormusic.cloud.CloudLive.HandedPlay(started, heard, scrobbled = lastFm || listenBrainz)
+        }
+
+        override fun keepPlay() {
+            listeningRecorder.keep()
+            lastFmTracker?.keep()
+            listenBrainzTracker?.keep()
+        }
+
+        override fun carryOnPlay(play: com.ivor.ivormusic.cloud.CloudLive.CarriedPlay) {
+            carriedPlay = play
+            listeningRecorder.carryOn(play)
+            lastFmTracker?.carryOn(play)
+            listenBrainzTracker?.carryOn(play)
+        }
+    }
+
+    /** The last play another device handed over, for a scrobbler that loads after it arrived. */
+    private var carriedPlay: com.ivor.ivormusic.cloud.CloudLive.CarriedPlay? = null
+
+    /**
      * Songs heard in the last [RECENT_PLAY_WINDOW_MS], plus every song this
      * service has played since. A shuffle built while this is known plays the
      * rest first (see [QueueShuffle]). Seeded from play history
@@ -317,8 +378,6 @@ class MusicService : MediaLibraryService() {
          */
         private const val SKIP_FADE_MS = 300L
 
-        private const val PREVIOUS_RESTART_MS = 3_000L
-
         /**
          * Broadcast to controllers when a song could not be played, so the
          * app can say so instead of the queue silently jumping. Carries
@@ -347,6 +406,16 @@ class MusicService : MediaLibraryService() {
         const val CMD_SKIP_TO_INDEX = "com.ivor.ivormusic.SKIP_TO_INDEX"
         const val CMD_RESTORE_PLAYBACK = "com.ivor.ivormusic.RESTORE_PLAYBACK"
         const val ARG_SKIP_INDEX = "skip_index"
+
+        /**
+         * Koda Cloud's Play here: the next queue set is one another device
+         * handed over, with [ARG_HANDOFF_SHUFFLED] and, when shuffled, the
+         * occurrence ids in their order before shuffle ([ARG_HANDOFF_ORDER]).
+         * Sent just before shuffle mode and the queue themselves.
+         */
+        const val CMD_ADOPT_HANDOFF_ORDER = "com.ivor.ivormusic.ADOPT_HANDOFF_ORDER"
+        const val ARG_HANDOFF_SHUFFLED = "handoff_shuffled"
+        const val ARG_HANDOFF_ORDER = "handoff_order"
 
         /**
          * Set the music playback rate. Carries [ARG_PLAYBACK_SPEED], and
@@ -404,7 +473,8 @@ class MusicService : MediaLibraryService() {
         CacheManager.removeLegacyVideoEntries()
         youtubeRepository = YouTubeRepository(this)
         downloadRepository = DownloadRepository.getInstance(this)
-        audioProfileStore = AudioProfileStore(this)
+        mixAnalysisStore = MixAnalysisStore(this)
+        com.ivor.ivormusic.data.proxy.KodaProxy.addRouteListener(proxyRouteListener)
 
         // 2. Setup Notifications & Live Updates
         // Create the shared playback channel before the media provider is
@@ -436,10 +506,12 @@ class MusicService : MediaLibraryService() {
         // sessions (and Android Auto) never construct VideoPlayerViewModel,
         // which was the only other place that prefetched it.
         resolveScope.launch { youtubeRepository.prefetchVisitorData() }
-        resolveScope.launch { audioProfileStore.warm() }
 
         // 7. React to the user switching profile.
         observeProfileSwitches()
+
+        // 8. Koda Cloud's other devices see what plays here, and can control it.
+        com.ivor.ivormusic.cloud.CloudLive.attach(livePlayback)
     }
 
     /**
@@ -517,6 +589,7 @@ class MusicService : MediaLibraryService() {
 
     override fun onDestroy() {
         KLog.i(TAG, "MusicService Destroying...")
+        com.ivor.ivormusic.cloud.CloudLive.detach(livePlayback)
         // The widgets keep the track but must not keep claiming it is playing:
         // they render from a stored snapshot with no session of their own, so
         // nothing else would ever correct a playing flag left behind here.
@@ -550,6 +623,7 @@ class MusicService : MediaLibraryService() {
             release()
             mediaLibrarySession = null
         }
+        com.ivor.ivormusic.data.proxy.KodaProxy.removeRouteListener(proxyRouteListener)
         streamResolver.clear()
         playbackRecovery.clear()
         streamWarmer.clear()
@@ -718,7 +792,7 @@ class MusicService : MediaLibraryService() {
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean,
                 ): AudioSink = DefaultAudioSink.Builder(context)
-                    // Veyraq's own chain, for its tempo change: a stretcher
+                    // Koda's own chain, for its tempo change: a stretcher
                     // made for music does the small corrections AutoMix
                     // asks for, in place of the speech-tuned default.
                     .setAudioProcessorChain(
@@ -731,7 +805,10 @@ class MusicService : MediaLibraryService() {
             ExoPlayer.Builder(this)
                 .setRenderersFactory(renderersFactory)
                 .setMediaSourceFactory(
-                    DefaultMediaSourceFactory(this).setDataSourceFactory(smartDataSourceFactory)
+                    LosslessAwareMediaSourceFactory(
+                        context = this,
+                        fallback = DefaultMediaSourceFactory(this).setDataSourceFactory(smartDataSourceFactory),
+                    )
                 )
                 .setLoadControl(buildLoadControl())
                 .setAudioAttributes(AudioAttributes.DEFAULT, false)
@@ -744,10 +821,16 @@ class MusicService : MediaLibraryService() {
             scope = serviceScope,
             playerFactory = buildPlayer,
             onActiveChanged = { newActive -> onEngineSwapped(newActive) },
+            onRepeatCommitted = {
+                restartRepeatListening()
+                player.currentMediaItem?.let(playbackRecovery::resetAllowance)
+            },
             gainFor = { p -> gainForPlayer(p) },
             setFilterSweep = { p, amount -> transitionFilters[p]?.setSweep(amount) },
+            setLowPass = { p, amount -> transitionFilters[p]?.setLowPass(amount) },
             setEcho = { p, amount, delayMs -> transitionFilters[p]?.setEcho(amount, delayMs) },
-        )
+            setMixFilters = { p, high, low -> transitionFilters[p]?.setMixFilters(high, low) },
+        ).also { it.mixing = liveAutoMix }
 
         audioFocus = AudioFocusController(
             context = this,
@@ -765,7 +848,7 @@ class MusicService : MediaLibraryService() {
 
         // Pin a known audio session id and announce it to the system, so
         // external equalizer apps (Poweramp Equalizer, Wavelet, the OEM EQ)
-        // can attach their effects to Veyraq's music playback. Generating the
+        // can attach their effects to Koda's music playback. Generating the
         // id ourselves means it exists before the audio sink initializes on
         // first playback (ExoPlayer's own id stays UNSET until then).
         // Both engines take the same id, or the equalizer would drop out on
@@ -800,6 +883,14 @@ class MusicService : MediaLibraryService() {
         // UI extrapolate the position from speed and the last update anyway.
         mediaLibrarySession = MediaLibrarySession.Builder(this, engine.active, LibrarySessionCallback())
             .setSessionActivity(sessionIntent)
+            // Covers for the notification and Android Auto follow the proxy
+            // settings, and device songs fall back to the picture in their files.
+            .setBitmapLoader(
+                com.ivor.ivormusic.data.LocalArtworkBitmapLoader(
+                    this,
+                    com.ivor.ivormusic.data.proxy.ProxyMedia.sessionBitmapLoader(this),
+                )
+            )
             .setPeriodicPositionUpdateEnabled(false)
             .build()
         refreshMediaButtons()
@@ -912,11 +1003,29 @@ class MusicService : MediaLibraryService() {
             val repository = withContext(Dispatchers.IO) {
                 com.ivor.ivormusic.data.LastFmRepository.get(applicationContext)
             }
-            lastFmTracker = LastFmPlaybackTracker(repository)
+            lastFmTracker = LastFmPlaybackTracker(repository).also { tracker -> carriedPlay?.let(tracker::carryOn) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
             KLog.e(TAG, "Last.fm tracker unavailable", e)
+        }
+    }
+
+    // ListenBrainz, built the same lazy way and for the same reason. The two
+    // integrations are independent: either can be on with the other off.
+    private var listenBrainzTracker: ListenBrainzPlaybackTracker? = null
+    private var listenBrainzTrackerLoad: Job? = null
+
+    private suspend fun loadListenBrainzTracker() {
+        try {
+            val repository = withContext(Dispatchers.IO) {
+                com.ivor.ivormusic.data.ListenBrainzRepository.get(applicationContext)
+            }
+            listenBrainzTracker = ListenBrainzPlaybackTracker(repository).also { tracker -> carriedPlay?.let(tracker::carryOn) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            KLog.e(TAG, "ListenBrainz tracker unavailable", e)
         }
     }
 
@@ -928,6 +1037,8 @@ class MusicService : MediaLibraryService() {
                     // route playback came in by and whether or not the app's
                     // screen is alive.
                     listeningRecorder.sample(player)
+                    // And the account's YouTube history, by the same measure.
+                    accountPlayReporter.sample(player)
                     val tracker = lastFmTracker
                     if (tracker != null) {
                         tracker.sample(player)
@@ -935,6 +1046,14 @@ class MusicService : MediaLibraryService() {
                         com.ivor.ivormusic.data.LastFmRepository.mayBeEnabled(this@MusicService)
                     ) {
                         lastFmTrackerLoad = launch { loadLastFmTracker() }
+                    }
+                    val listenBrainz = listenBrainzTracker
+                    if (listenBrainz != null) {
+                        listenBrainz.sample(player)
+                    } else if (listenBrainzTrackerLoad == null &&
+                        com.ivor.ivormusic.data.ListenBrainzRepository.mayBeEnabled(this@MusicService)
+                    ) {
+                        listenBrainzTrackerLoad = launch { loadListenBrainzTracker() }
                     }
                 }
                 delay(250)
@@ -1007,6 +1126,15 @@ class MusicService : MediaLibraryService() {
 
     // --- Core Logic: The Player Event Listener ---
 
+    // Native repeat and a successful two-deck repeat each start one play.
+    // Preparation, cancellation and rollback must not create listens.
+    private fun restartRepeatListening() {
+        lastFmTracker?.reset()
+        listenBrainzTracker?.reset()
+        listeningRecorder.restart()
+        accountPlayReporter.restart()
+    }
+
     private inner class PlayerEventListener : Player.Listener {
 
         override fun onPositionDiscontinuity(
@@ -1041,6 +1169,8 @@ class MusicService : MediaLibraryService() {
             engine.setShuffleMode(shuffleModeEnabled)
             val keys = player.occurrenceKeys()
             when {
+                // A handed-over queue brings its own order; see adoptingHandoff.
+                shuffleModeEnabled && adoptingHandoff -> Unit
                 shuffleModeEnabled && !queueShuffle.isOn -> arrangeQueue(
                     queueShuffle.turnOn(keys, player.currentMediaItemIndex, isRecent(keys), java.util.Random())
                 )
@@ -1060,10 +1190,7 @@ class MusicService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             super.onMediaItemTransition(mediaItem, reason)
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
-                lastFmTracker?.reset()
-                // Repeat-one comes back round as the same occurrence; each pass
-                // is a play of its own.
-                listeningRecorder.restart()
+                restartRepeatListening()
             }
             automaticCrossfades.forgetAttempt()
             refreshMediaButtons()
@@ -1186,6 +1313,18 @@ class MusicService : MediaLibraryService() {
                 )
             ) {
                 publishWidgetState()
+            }
+            // Koda Cloud's presence: what plays, where in it, and how much is left.
+            if (events.containsAny(
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                )
+            ) {
+                com.ivor.ivormusic.cloud.CloudLive.playerChanged()
             }
         }
 
@@ -1420,6 +1559,20 @@ class MusicService : MediaLibraryService() {
                 .add(Player.COMMAND_SET_REPEAT_MODE)
                 .build()
 
+            // Another installed app gets the notification's transport and
+            // nothing that reads the library or queue or changes Koda's state.
+            // The library root stays granted: a legacy MediaBrowserCompat
+            // connects through it, and it names no song. Its children,
+            // items and search are withheld, and checked again below.
+            if (!controllerTrust.isTrusted(controller)) {
+                return MediaSession.ConnectionResult.accept(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT)
+                        .build(),
+                    ControllerTrust.limitedPlayerCommands(availablePlayerCommands),
+                )
+            }
+
             val availableSessionCommands =
                 MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                     .add(SessionCommand(CMD_SLEEP_TIMER_SET, Bundle.EMPTY))
@@ -1428,6 +1581,7 @@ class MusicService : MediaLibraryService() {
                     .add(SessionCommand(CMD_SKIP_PREVIOUS, Bundle.EMPTY))
                     .add(SessionCommand(CMD_SKIP_TO_INDEX, Bundle.EMPTY))
                     .add(SessionCommand(CMD_RESTORE_PLAYBACK, Bundle.EMPTY))
+                    .add(SessionCommand(CMD_ADOPT_HANDOFF_ORDER, Bundle.EMPTY))
                     .add(SessionCommand(CMD_SET_PLAYBACK_SPEED, Bundle.EMPTY))
                     .add(SessionCommand(CMD_SET_PLAYBACK_PITCH, Bundle.EMPTY))
                     .add(SessionCommand(CMD_CYCLE_REPEAT, Bundle.EMPTY))
@@ -1454,7 +1608,7 @@ class MusicService : MediaLibraryService() {
         /**
          * Rebuild the last queue when a short-lived controller asks an empty
          * service to prepare or play. Home-screen widget actions commonly hit
-         * this path after an OEM has reclaimed Veyraq's process: the widget still
+         * this path after an OEM has reclaimed Koda's process: the widget still
          * has its persisted picture, but a newly created ExoPlayer has no
          * timeline until Media3 is given the saved session here.
          */
@@ -1533,6 +1687,15 @@ class MusicService : MediaLibraryService() {
                 )
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
+            CMD_ADOPT_HANDOFF_ORDER -> {
+                // The next queue that lands is one another device handed
+                // over: it keeps that device's order from before shuffle.
+                val shuffled = args.getBoolean(ARG_HANDOFF_SHUFFLED, false)
+                val order = args.getStringArrayList(ARG_HANDOFF_ORDER)
+                adoptingHandoff = shuffled
+                pendingRestoredOrder = if (shuffled) order?.toList() else null
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             CMD_RESTORE_PLAYBACK -> serviceScope.future {
                 if (session.player.mediaItemCount == 0) {
                     val restored = withContext(Dispatchers.IO) { loadPlaybackResumption() }
@@ -1590,7 +1753,18 @@ class MusicService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>
-        ): ListenableFuture<MutableList<MediaItem>> = requestedItems.resolve(mediaItems)
+        ): ListenableFuture<MutableList<MediaItem>> =
+            if (controllerTrust.isTrusted(controller)) requestedItems.resolve(mediaItems)
+            else Futures.immediateFailedFuture(SecurityException("Not a trusted controller"))
+
+        /**
+         * Browsing reads the listener's library, so it answers trusted
+         * controllers only ([ControllerTrust]). Media3 already refuses the
+         * commands an untrusted controller was not granted; this is the
+         * second lock, for paths that reach the callback another way.
+         */
+        private fun <T : Any> denied(): ListenableFuture<LibraryResult<T>> =
+            Futures.immediateFuture(LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_PERMISSION_DENIED))
 
         // --- Browsing Logic (Android Auto / Media Browser): see MusicBrowseTree ---
 
@@ -1604,7 +1778,8 @@ class MusicService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             mediaId: String
-        ): ListenableFuture<LibraryResult<MediaItem>> = browseTree.item(mediaId)
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            if (controllerTrust.isTrusted(browser)) browseTree.item(mediaId) else denied()
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -1614,14 +1789,17 @@ class MusicService : MediaLibraryService() {
             pageSize: Int,
             params: MediaLibraryService.LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            browseTree.children(parentId, page, pageSize, params)
+            if (controllerTrust.isTrusted(browser)) browseTree.children(parentId, page, pageSize, params)
+            else denied()
 
         override fun onSearch(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             query: String,
             params: MediaLibraryService.LibraryParams?
-        ): ListenableFuture<LibraryResult<Void>> = browseTree.search(session, browser, query, params)
+        ): ListenableFuture<LibraryResult<Void>> =
+            if (controllerTrust.isTrusted(browser)) browseTree.search(session, browser, query, params)
+            else denied()
 
         override fun onGetSearchResult(
             session: MediaLibrarySession,
@@ -1631,7 +1809,8 @@ class MusicService : MediaLibraryService() {
             pageSize: Int,
             params: MediaLibraryService.LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            browseTree.searchResult(browser, query, page, pageSize, params)
+            if (controllerTrust.isTrusted(browser)) browseTree.searchResult(browser, query, page, pageSize, params)
+            else denied()
 
         override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
             browseTree.onDisconnected(controller)
@@ -1701,6 +1880,7 @@ class MusicService : MediaLibraryService() {
         val restored = pendingRestoredOrder
         if (restored != null) {
             pendingRestoredOrder = null
+            adoptingHandoff = false
             queueShuffle.adopt(keys, restored.takeIf { player.shuffleModeEnabled })
             return
         }
@@ -1857,20 +2037,7 @@ class MusicService : MediaLibraryService() {
         forward: Boolean,
         restartCurrentOnPrevious: Boolean = true,
     ) {
-        val current = player
-        if (current.mediaItemCount == 0) return
-        val currentIndex = current.currentMediaItemIndex.coerceIn(0, current.mediaItemCount - 1)
-        val targetIndex = when {
-            !forward && restartCurrentOnPrevious && current.currentPosition > PREVIOUS_RESTART_MS ->
-                currentIndex
-            current.repeatMode == Player.REPEAT_MODE_ONE ->
-                if (forward) currentIndex + 1 else currentIndex - 1
-            forward -> current.getNextMediaItemIndex()
-            else -> current.getPreviousMediaItemIndex()
-        }
-        // An intercepted command has no Media3 fallback. At either boundary
-        // restart the current occurrence instead of silently discarding intent.
-        requestManualTransition(targetIndex.takeIf { it in 0 until current.mediaItemCount } ?: currentIndex)
+        player.manualSkipTarget(forward, restartCurrentOnPrevious)?.let(::requestManualTransition)
     }
 
     /**
@@ -1938,4 +2105,18 @@ class MusicService : MediaLibraryService() {
         runCatching { DiscordPresenceManager.onSnapshot(snapshot) }
     }
 
+}
+
+/** Manual buttons always step through the queue, never into the loop deck. */
+internal fun Player.manualSkipTarget(forward: Boolean, restartCurrentOnPrevious: Boolean): Int? {
+    if (mediaItemCount == 0) return null
+    val index = currentMediaItemIndex.coerceIn(0, mediaItemCount - 1)
+    val target = when {
+        !forward && restartCurrentOnPrevious && currentPosition > 3_000L -> index
+        repeatMode == Player.REPEAT_MODE_ONE -> if (forward) index + 1 else index - 1
+        forward -> nextMediaItemIndex
+        else -> previousMediaItemIndex
+    }
+    // Intercepted commands have no Media3 fallback. Restart at either edge.
+    return target.takeIf { it in 0 until mediaItemCount } ?: index
 }

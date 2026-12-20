@@ -32,12 +32,14 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +81,7 @@ import com.ivor.ivormusic.data.SavedPlaylistsRepository
 import com.ivor.ivormusic.data.SearchHistoryRepository
 import com.ivor.ivormusic.data.SessionManager
 import com.ivor.ivormusic.data.StatsRepository
+import com.ivor.ivormusic.data.ThemePreferences
 import com.ivor.ivormusic.data.VideoHistoryRepository
 import com.ivor.ivormusic.ui.account.AccountSwitcherSheet
 import com.ivor.ivormusic.ui.profile.ProfileAvatar
@@ -242,6 +245,24 @@ internal fun AccountSettingsPage(
                             onToggle = onSaveVideoHistoryToggle,
                             explanation = stringResource(R.string.si_watch_history_account)
                         )
+                        // Reads and writes its own preferences, as the
+                        // customization pages do, rather than adding to
+                        // SettingsScreen's parameters. Issue #382.
+                        val syncPreferences = remember(context) { ThemePreferences(context) }
+                        val syncSeconds by syncPreferences.youTubeSyncThresholdSeconds.collectAsState()
+                        val syncChoices = ThemePreferences.YOUTUBE_SYNC_THRESHOLDS
+                        SettingsChoiceRow(
+                            icon = Icons.Rounded.Timer,
+                            title = stringResource(R.string.sp_sync_threshold),
+                            subtitle = stringResource(
+                                R.string.sp_sync_threshold_sub,
+                                syncSeconds,
+                                minOf(syncSeconds, 10),
+                            ),
+                            labels = syncChoices.map { stringResource(R.string.sp_sync_threshold_choice, it) },
+                            selectedIndex = syncChoices.indexOf(syncSeconds),
+                            onSelect = { syncPreferences.setYouTubeSyncThresholdSeconds(syncChoices[it]) },
+                        )
                     }
                 }
             }
@@ -309,6 +330,13 @@ internal fun AccountSettingsPage(
                         title = stringResource(R.string.lastfm_title),
                         subtitle = stringResource(R.string.ac_lastfm_sub),
                         onClick = { onOpenPage(SettingsPage.LASTFM) },
+                        showChevron = true
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Headphones,
+                        title = stringResource(R.string.listenbrainz_title),
+                        subtitle = stringResource(R.string.ac_listenbrainz_sub),
+                        onClick = { onOpenPage(SettingsPage.LISTENBRAINZ) },
                         showChevron = true
                     )
                     SettingsRow(

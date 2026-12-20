@@ -3,7 +3,9 @@ package com.ivor.ivormusic.data.youtube
 import com.ivor.ivormusic.data.ArtistItem
 import com.ivor.ivormusic.data.MusicMetadata
 import com.ivor.ivormusic.data.PlaylistDisplayItem
+import com.ivor.ivormusic.data.SearchSuggestions
 import com.ivor.ivormusic.data.Song
+import com.ivor.ivormusic.data.YouTubeRateLimit
 import com.ivor.ivormusic.data.UNKNOWN_ARTIST
 import com.ivor.ivormusic.data.UNKNOWN_TITLE
 import com.ivor.ivormusic.data.VideoItem
@@ -31,13 +33,14 @@ internal class MusicSearch(
     private val musicApi: MusicApi,
     private val newPipeGateway: NewPipeGateway,
 ) {
-    // Cache extractors for pagination
-    private val searchExtractorCache = mutableMapOf<String, SearchExtractor>()
+    // Cache extractors for pagination. Synchronized, as is the page map
+    // below: the Spotify import searches a few names at once.
+    private val searchExtractorCache = Collections.synchronizedMap(mutableMapOf<String, SearchExtractor>())
 
     // The next continuation Page per query. Advanced by every searchNext call
     // so repeated "Load More" presses walk pages 2, 3, 4... instead of
     // refetching page 2 forever. A null value means the query is exhausted.
-    private val searchNextPageCache = mutableMapOf<String, Page?>()
+    private val searchNextPageCache = Collections.synchronizedMap(mutableMapOf<String, Page?>())
 
     // A present null is an exhausted InnerTube search, not a NewPipe search.
     private val musicSearchContinuations = Collections.synchronizedMap(
@@ -109,6 +112,19 @@ internal class MusicSearch(
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    /**
+     * What YouTube Music suggests for a partly typed [query]: queries to
+     * finish it with and a few rows to open straight away. Typing is not a
+     * search anyone has asked for yet, so a 429 hold keeps it on the device,
+     * and any failure answers empty rather than throwing at the search box.
+     */
+    suspend fun suggestions(query: String): SearchSuggestions = withContext(Dispatchers.IO) {
+        if (query.isBlank() || YouTubeRateLimit.isHeld()) return@withContext SearchSuggestions()
+        musicApi.postMusicMetadata("music/get_search_suggestions", JSONObject().put("input", query))
+            ?.let(::parseMusicSearchSuggestions)
+            ?: SearchSuggestions()
     }
 
     /**

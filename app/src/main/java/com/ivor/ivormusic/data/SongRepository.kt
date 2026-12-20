@@ -39,13 +39,29 @@ class SongRepository(private val context: Context) {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DATA, // File path for folder filtering
             MediaStore.Audio.Media.DATE_ADDED, // Seconds since epoch, for "Recently added"
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.CD_TRACK_NUMBER,
-            MediaStore.Audio.Media.DISC_NUMBER
-        )
+            MediaStore.Audio.Media.TRACK
+        ) + if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            // API 30 columns: asking for them earlier fails the whole query,
+            // so older phones order albums by TRACK alone.
+            arrayOf(
+                MediaStore.Audio.Media.CD_TRACK_NUMBER,
+                MediaStore.Audio.Media.DISC_NUMBER,
+                MediaStore.Audio.Media.GENRE
+            )
+        } else {
+            emptyArray()
+        }
 
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
+
+        // Before API 30 the genre is not a column of the audio table; it lives
+        // in the Genres tables, keyed back to each song's id.
+        val legacyGenres = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            readLegacyGenres()
+        } else {
+            emptyMap()
+        }
 
         context.contentResolver.query(
             collection,
@@ -63,8 +79,9 @@ class SongRepository(private val context: Context) {
             val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val dateAddedColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val trackColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
-            val cdTrackColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.CD_TRACK_NUMBER)
-            val discColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISC_NUMBER)
+            val cdTrackColumn = cursor.getColumnIndex(MediaStore.Audio.Media.CD_TRACK_NUMBER)
+            val discColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DISC_NUMBER)
+            val genreColumn = cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
@@ -86,8 +103,8 @@ class SongRepository(private val context: Context) {
                 val dateAdded = cursor.getLong(dateAddedColumn).takeIf { it > 0 }?.times(1000L)
                 val position = albumPosition(
                     encodedTrack = cursor.getInt(trackColumn).takeIf { !cursor.isNull(trackColumn) },
-                    cdTrackNumber = cursor.getString(cdTrackColumn),
-                    discNumber = cursor.getString(discColumn)
+                    cdTrackNumber = if (cdTrackColumn >= 0) cursor.getString(cdTrackColumn) else null,
+                    discNumber = if (discColumn >= 0) cursor.getString(discColumn) else null
                 )
 
                 // Check if this song's folder is excluded
@@ -122,7 +139,8 @@ class SongRepository(private val context: Context) {
                         filePath = filePath,
                         dateAdded = dateAdded,
                         trackNumber = position.track,
-                        discNumber = position.disc
+                        discNumber = position.disc,
+                        genre = if (genreColumn >= 0) cursor.getString(genreColumn) else legacyGenres[id]
                     )
                 )
             }
@@ -134,6 +152,50 @@ class SongRepository(private val context: Context) {
         songs.distinctBy { song -> song.filePath?.takeIf { it.isNotBlank() } ?: "id:${song.id}" }
     }
     
+    /**
+     * Song id to genre tag from the pre-API-30 Genres tables. A song in more
+     * than one genre gets them joined with ";", which [parseGenreTag] splits again.
+     * Best effort: some OEM providers have no or broken genre tables, and a
+     * library without genres is still a library.
+     */
+    private fun readLegacyGenres(): Map<Long, String> {
+        val result = mutableMapOf<Long, MutableList<String>>()
+        try {
+            val genres = mutableListOf<Pair<Long, String>>()
+            context.contentResolver.query(
+                MediaStore.Audio.Genres.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Genres._ID, MediaStore.Audio.Genres.NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Genres._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Genres.NAME)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameColumn)?.trim()
+                    if (!name.isNullOrEmpty()) genres.add(cursor.getLong(idColumn) to name)
+                }
+            }
+            genres.forEach { (genreId, name) ->
+                context.contentResolver.query(
+                    MediaStore.Audio.Genres.Members.getContentUri("external", genreId),
+                    arrayOf(MediaStore.Audio.Genres.Members.AUDIO_ID),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    val audioColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Genres.Members.AUDIO_ID)
+                    while (cursor.moveToNext()) {
+                        result.getOrPut(cursor.getLong(audioColumn)) { mutableListOf() }.add(name)
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {
+            return emptyMap()
+        }
+        return result.mapValues { (_, names) -> names.distinct().joinToString(";") }
+    }
+
     /**
      * Get all unique folders that contain music files.
      * Used for the folder exclusion UI.
@@ -204,6 +266,8 @@ class SongRepository(private val context: Context) {
         // path, so a hash collision here would silently drop somebody's song.
         return songs
             .distinctBy { song -> song.filePath?.let(::canonicalOrSelf) ?: song.id }
+            // No MediaStore album here to give a cover, so each file's own picture is it.
+            .map { song -> song.filePath?.let { song.copy(albumArtUri = LocalArtwork.uriForFile(it)) } ?: song }
             .sortedBy { it.title.lowercase() }
     }
 
@@ -252,7 +316,8 @@ class SongRepository(private val context: Context) {
                         // No MediaStore here, so mtime is the best proxy available
                         dateAdded = file.lastModified().takeIf { it > 0 },
                         trackNumber = metadata?.position?.track,
-                        discNumber = metadata?.position?.disc
+                        discNumber = metadata?.position?.disc,
+                        genre = metadata?.genre
                     )
                     results.add(song)
                 }
@@ -265,7 +330,8 @@ class SongRepository(private val context: Context) {
         val artist: String?,
         val album: String?,
         val durationMs: Long?,
-        val position: AlbumPosition
+        val position: AlbumPosition,
+        val genre: String?
     )
 
     private fun readManualMetadata(file: File): ManualAudioMetadata? {
@@ -290,7 +356,10 @@ class SongRepository(private val context: Context) {
                     discNumber = retriever.extractMetadata(
                         MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER
                     )
-                )
+                ),
+                genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
             )
         } catch (_: RuntimeException) {
             null

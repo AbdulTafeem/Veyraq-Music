@@ -264,6 +264,7 @@ private class PolygonShape(private val polygon: RoundedPolygon) : Shape {
 internal enum class SettingsPage {
     HUB,
     ACCOUNT,
+    KODA_CLOUD,
     APPEARANCE,
     PLAYER,
     PLAYBACK,
@@ -278,6 +279,7 @@ internal enum class SettingsPage {
     LYRICS,
     LYRICS_APPEARANCE,
     LASTFM,
+    LISTENBRAINZ,
     SPONSORBLOCK,
     APP_ICON,
     BACKUP,
@@ -288,7 +290,10 @@ internal enum class SettingsPage {
     VIDEO_PLAYER,
     VIDEO_FEED,
     VIDEO_SHADERS,
-    STANDBY;
+    STANDBY,
+    LOSSLESS,
+    PROXY,
+    FESTIVE_SNOW;
 
     /**
      * Where back goes from this page. Most pages are opened from the hub;
@@ -298,8 +303,10 @@ internal enum class SettingsPage {
     val parent: SettingsPage
         get() = when (this) {
             APPEARANCE, APP_ICON, DISPLAY_SIZE, PLAYER, MINI_PLAYER,
-            HOME_NAVIGATION, GESTURES, VIDEO_PLAYER, VIDEO_FEED, VIDEO_SHADERS, STANDBY, LYRICS_APPEARANCE -> CUSTOMIZATION
+            HOME_NAVIGATION, GESTURES, VIDEO_PLAYER, VIDEO_FEED, VIDEO_SHADERS, STANDBY, LYRICS_APPEARANCE,
+            FESTIVE_SNOW -> CUSTOMIZATION
             VIDEO_HOME -> CONTENT
+            LOSSLESS -> ADVANCED
             else -> HUB
         }
 
@@ -869,6 +876,8 @@ fun SettingsScreen(
         )
 
         SettingsPage.LASTFM -> LastFmSettingsPage(onBack = { page = SettingsPage.HUB })
+        SettingsPage.KODA_CLOUD -> KodaCloudSettingsPage(onBack = { page = SettingsPage.HUB })
+        SettingsPage.LISTENBRAINZ -> ListenBrainzSettingsPage(onBack = { page = SettingsPage.HUB })
         SettingsPage.LYRICS_APPEARANCE -> LyricsAppearancePage(
             onBack = { page = SettingsPage.LYRICS_APPEARANCE.parent }
         )
@@ -936,6 +945,8 @@ fun SettingsScreen(
         SettingsPage.STANDBY -> StandbySettingsPage(
             onBack = { page = SettingsPage.STANDBY.parent }
         )
+
+        SettingsPage.FESTIVE_SNOW -> LaunchedEffect(Unit) { page = SettingsPage.FESTIVE_SNOW.parent }
 
         SettingsPage.VIDEO_FEED -> VideoFeedSettingsPage(
             onBack = { page = SettingsPage.VIDEO_FEED.parent }
@@ -1111,7 +1122,16 @@ fun SettingsScreen(
                 onReportBug = onNavigateToReportBug,
                 onOpenTimeLimit = onNavigateToTimeLimit,
                 onOpenAutoHelp = { showAutoHelpDialog = true },
+                onOpenLossless = { page = SettingsPage.LOSSLESS },
                 onBack = { page = SettingsPage.HUB }
+            )
+
+            SettingsPage.LOSSLESS -> LosslessSettingsPage(
+                onBack = { page = SettingsPage.LOSSLESS.parent }
+            )
+
+            SettingsPage.PROXY -> ProxySettingsPage(
+                onBack = { page = SettingsPage.PROXY.parent }
             )
 
             SettingsPage.BACKUP -> {
@@ -1127,7 +1147,6 @@ fun SettingsScreen(
     }
 
     val hubContent: @Composable (selectedPage: SettingsPage?) -> Unit = { selectedPage ->
-        androidx.compose.runtime.CompositionLocalProvider(com.ivor.ivormusic.ui.theme.LocalGlassBackdropLayer provides null) {
         SettingsHub(
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
@@ -1162,7 +1181,6 @@ fun SettingsScreen(
             onBackClick = onBackClick,
             selectedPage = selectedPage
         )
-        }
     }
 
     CompositionLocalProvider(
@@ -1745,8 +1763,13 @@ private fun SettingsHub(
                             value = accountValue,
                             onClick = { onOpenPage(SettingsPage.ACCOUNT) },
                             selected = selectedPage == SettingsPage.ACCOUNT,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Sunny.toShape(),
                             explanation = stringResource(R.string.si_hub_account)
+                        )
+                        SettingsDivider()
+                        KodaCloudHubRow(
+                            onClick = { onOpenPage(SettingsPage.KODA_CLOUD) },
+                            selected = selectedPage == SettingsPage.KODA_CLOUD
                         )
                     }
                 }
@@ -1755,7 +1778,7 @@ private fun SettingsHub(
             item {
                 SettingsSection(title = stringResource(R.string.settings_section_look_and_feel)) {
                     SettingsCard {
-                        // One way in to everything about how Veyraq looks
+                        // One way in to everything about how Koda looks
                         // and behaves. The page behind it is categorised
                         // by surface; this row names the two choices most
                         // people make there.
@@ -1777,7 +1800,7 @@ private fun SettingsHub(
                             onClick = { onOpenPage(SettingsPage.CUSTOMIZATION) },
                             selected = selectedPage?.root == SettingsPage.CUSTOMIZATION,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Cookie9Sided.toShape(),
                             explanation = stringResource(R.string.si_hub_customization)
                         )
                     }
@@ -1795,7 +1818,7 @@ private fun SettingsHub(
                             onClick = { onOpenPage(SettingsPage.PLAYBACK) },
                             selected = selectedPage == SettingsPage.PLAYBACK,
                             tint = MaterialTheme.colorScheme.secondary,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.SoftBurst.toShape(),
                             explanation = stringResource(R.string.si_hub_playback)
                         )
                         SettingsDivider()
@@ -1806,7 +1829,7 @@ private fun SettingsHub(
                             onClick = { onOpenPage(SettingsPage.CONTENT) },
                             selected = selectedPage == SettingsPage.CONTENT,
                             tint = MaterialTheme.colorScheme.secondary,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Gem.toShape(),
                             explanation = stringResource(R.string.si_hub_content)
                         )
                         SettingsDivider()
@@ -1817,7 +1840,7 @@ private fun SettingsHub(
                             onClick = { onOpenPage(SettingsPage.SUBSCRIPTIONS) },
                             selected = selectedPage == SettingsPage.SUBSCRIPTIONS,
                             tint = MaterialTheme.colorScheme.secondary,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Cookie6Sided.toShape(),
                             explanation = stringResource(R.string.si_hub_subscriptions)
                         )
                         SettingsDivider()
@@ -1830,13 +1853,18 @@ private fun SettingsHub(
                             onClick = { onOpenPage(SettingsPage.LYRICS) },
                             selected = selectedPage == SettingsPage.LYRICS,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Cookie6Sided.toShape(),
                             explanation = stringResource(R.string.lyrics_settings_intro)
                         )
                         SettingsDivider()
                         LastFmHubRow(
                             onClick = { onOpenPage(SettingsPage.LASTFM) },
                             selected = selectedPage == SettingsPage.LASTFM
+                        )
+                        SettingsDivider()
+                        ListenBrainzHubRow(
+                            onClick = { onOpenPage(SettingsPage.LISTENBRAINZ) },
+                            selected = selectedPage == SettingsPage.LISTENBRAINZ
                         )
                         SettingsDivider()
                         SettingsHubRow(
@@ -1874,7 +1902,7 @@ private fun SettingsHub(
                             value = storageValue,
                             onClick = { onOpenPage(SettingsPage.STORAGE) },
                             selected = selectedPage == SettingsPage.STORAGE,
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Arch.toShape(),
                             explanation = stringResource(R.string.si_hub_storage)
                         )
                         if (ThemePreferences.SUPPORTS_LIVE_UPDATES) {
@@ -1905,6 +1933,11 @@ private fun SettingsHub(
                             explanation = stringResource(R.string.si_hub_local_library)
                         )
                         SettingsDivider()
+                        ProxyHubRow(
+                            onClick = { onOpenPage(SettingsPage.PROXY) },
+                            selected = selectedPage == SettingsPage.PROXY
+                        )
+                        SettingsDivider()
                         SettingsHubRow(
                             icon = Icons.Rounded.SettingsBackupRestore,
                             title = stringResource(R.string.settings_backup_and_restore),
@@ -1930,7 +1963,7 @@ private fun SettingsHub(
                             } else {
                                 MaterialTheme.colorScheme.primary
                             },
-                            iconShape = CircleShape,
+                            iconShape = MaterialShapes.Cookie12Sided.toShape(),
                             explanation = stringResource(R.string.si_hub_advanced)
                         )
                     }
@@ -2584,13 +2617,13 @@ private fun ExpressiveAboutDialog(
                             Box(
                                 modifier = Modifier
                                     .size(112.dp)
-                                    .clip(CircleShape)
+                                    .clip(MaterialShapes.SoftBurst.toShape())
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 // A saved style has no drawable behind it -
                                 // it is colours, not a resource - so the one
-                                // place Veyraq draws its own mark at size gets
+                                // place Koda draws its own mark at size gets
                                 // the live renderer when one is active, and
                                 // the preset's artwork otherwise. Without this
                                 // a style someone saved would change nothing
@@ -2708,7 +2741,7 @@ private fun ExpressiveAboutDialog(
                                     Box(
                                         modifier = Modifier
                                             .size(58.dp)
-                                            .clip(CircleShape)
+                                            .clip(MaterialShapes.Clover4Leaf.toShape())
                                             .background(MaterialTheme.colorScheme.secondary),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -2814,35 +2847,16 @@ private fun ExpressiveAboutDialog(
                             color = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Info, contentDescription = null)
-                                    Text(
-                                        text = stringResource(R.string.about_open_source_note),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+                                Icon(Icons.Rounded.Info, contentDescription = null)
                                 Text(
-                                    text = "Veyraq is based on Koda by ivorisnoob (GPL-3.0) — github.com/ivorisnoob/Koda",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable {
-                                        context.openAboutLink("https://github.com/ivorisnoob/Koda")
-                                    }
-                                )
-                                Text(
-                                    text = "Liquid Glass optics ported from samasante/liquid-glass (MIT License, Copyright (c) 2026 Sam Asante), crediting Aave's \"Building glass for the web\".",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.clickable {
-                                        context.openAboutLink("https://github.com/samasante/liquid-glass")
-                                    }
+                                    text = stringResource(R.string.about_open_source_note),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }

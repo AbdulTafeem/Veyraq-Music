@@ -64,12 +64,17 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
@@ -218,6 +223,8 @@ internal fun AppearanceSettingsPage(
             val kittyPrefs = remember(kittyContext) {
                 kittyContext.getSharedPreferences("ivor_music_theme_prefs", android.content.Context.MODE_PRIVATE)
             }
+            val snowPrefs = remember(kittyContext) { ThemePreferences(kittyContext) }
+            val snowEnabled by snowPrefs.christmasSnow.collectAsState()
             var kittyEnabled by remember(kittyContext) {
                 mutableStateOf(
                     kittyPrefs.getBoolean("hello_kitty_cute_mode", false) &&
@@ -242,6 +249,14 @@ internal fun AppearanceSettingsPage(
                                 .putBoolean("hello_kitty_cute_mode", enabled)
                                 .apply()
                         }
+                    )
+                    SettingsDivider()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Christmas Snow",
+                        subtitle = "Soft seasonal snowfall overlay across screens",
+                        enabled = snowEnabled,
+                        onToggle = { snowPrefs.setChristmasSnow(it) }
                     )
                 }
             }
@@ -344,6 +359,82 @@ internal fun HomeNavigationSettingsPage(
                         selectedIndex = modes.indexOf(navigation.startMode),
                         onSelect = { navPrefs.setHomeNavigation(navigation.copy(startMode = modes[it])) }
                     )
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Keyboard,
+                        title = stringResource(R.string.cz_search_keyboard),
+                        subtitle = stringResource(R.string.cz_search_keyboard_sub),
+                        enabled = navigation.searchOpensKeyboard,
+                        onToggle = {
+                            navPrefs.setHomeNavigation(navigation.copy(searchOpensKeyboard = it))
+                        }
+                    )
+                }
+            }
+        }
+
+        // What music Home and the Library show (#373). Your playlists, and
+        // the last Library tab left on, cannot be switched off.
+        item {
+            SettingsSection(title = stringResource(R.string.cz_section_home_sections)) {
+                SettingsCard {
+                    com.ivor.ivormusic.data.HomeSection.entries.forEach { section ->
+                        val (icon, title) = when (section) {
+                            com.ivor.ivormusic.data.HomeSection.SPEED_DIAL ->
+                                Icons.Rounded.Apps to stringResource(R.string.home_section_speed_dial)
+                            com.ivor.ivormusic.data.HomeSection.RECENT_ALBUMS ->
+                                Icons.Rounded.Album to stringResource(R.string.home_section_recent_albums)
+                            com.ivor.ivormusic.data.HomeSection.ARTISTS ->
+                                Icons.Rounded.Person to stringResource(R.string.cz_home_section_artists)
+                            com.ivor.ivormusic.data.HomeSection.MIXES ->
+                                Icons.AutoMirrored.Rounded.QueueMusic to stringResource(R.string.home_section_mixes)
+                            com.ivor.ivormusic.data.HomeSection.JUMP_BACK_IN ->
+                                Icons.Rounded.History to stringResource(R.string.home_section_jump_back_in)
+                        }
+                        SettingsToggleRow(
+                            icon = icon,
+                            title = title,
+                            subtitle = stringResource(R.string.cz_home_section_sub),
+                            enabled = navigation.shows(section),
+                            onToggle = { show ->
+                                val hidden = navigation.hiddenHomeSections.toMutableSet()
+                                if (show) hidden.remove(section) else hidden.add(section)
+                                navPrefs.setHomeNavigation(navigation.copy(hiddenHomeSections = hidden))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            SettingsSection(title = stringResource(R.string.cz_section_library_tabs)) {
+                SettingsCard {
+                    // Genres only exist for the device library (as in
+                    // LibraryMainScreen), so they're neither listed nor
+                    // counted as the last tab showing for YouTube's.
+                    val localLibrary by navPrefs.loadLocalSongs.collectAsState()
+                    val tabs = com.ivor.ivormusic.ui.library.LibraryTab.entries.filter {
+                        localLibrary || !it.name.equals("GENRES", ignoreCase = true)
+                    }
+                    val shown = tabs.count { it.name !in navigation.hiddenLibraryTabs }
+                    tabs.forEach { tab ->
+                        val visible = tab.name !in navigation.hiddenLibraryTabs
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.LibraryMusic,
+                            title = stringResource(tab.labelRes),
+                            subtitle = stringResource(R.string.cz_library_tab_sub),
+                            enabled = visible,
+                            // The last tab showing stays on.
+                            available = !(visible && shown == 1),
+                            onToggle = { show ->
+                                val hidden = navigation.hiddenLibraryTabs.toMutableSet()
+                                if (show) hidden.remove(tab.name) else hidden.add(tab.name)
+                                if (tabs.any { it.name !in hidden }) {
+                                    navPrefs.setHomeNavigation(navigation.copy(hiddenLibraryTabs = hidden))
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -522,6 +613,25 @@ internal fun GesturesSettingsPage(
                     HapticsLevelSelector(
                         hapticsLevel = hapticsLevel,
                         onHapticsLevelChange = onHapticsLevelChange
+                    )
+                }
+            }
+        }
+
+        // The music player's cover. Read and written here rather than
+        // threaded through SettingsScreen, like the newer pages.
+        item {
+            val context = LocalContext.current
+            val prefs = remember(context) { ThemePreferences(context) }
+            val coverSeek by prefs.coverDoubleTapSeek.collectAsState()
+            SettingsSection(title = stringResource(R.string.sp_music_player_gestures)) {
+                SettingsCard {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.SwapHoriz,
+                        title = stringResource(R.string.sp_cover_double_tap_seek),
+                        subtitle = stringResource(R.string.sp_cover_double_tap_seek_sub),
+                        enabled = coverSeek,
+                        onToggle = prefs::setCoverDoubleTapSeek,
                     )
                 }
             }
@@ -1123,6 +1233,28 @@ internal fun PlayerSettingsPage(
             }
         }
 
+        // Editorial only, so it is offered only while Editorial is the style.
+        // Read and written here rather than threaded through SettingsScreen,
+        // like the newer pages.
+        if (playerStyle == PlayerStyle.EDITORIAL) {
+            item {
+                val context = LocalContext.current
+                val prefs = remember(context) { ThemePreferences(context) }
+                val oneRow by prefs.editorialOneRow.collectAsState()
+                SettingsSection(title = stringResource(R.string.sp_style)) {
+                    SettingsCard {
+                        SettingsToggleRow(
+                            icon = Icons.Rounded.SkipNext,
+                            title = stringResource(R.string.sp_editorial_one_row),
+                            subtitle = stringResource(R.string.sp_editorial_one_row_sub),
+                            enabled = oneRow,
+                            onToggle = prefs::setEditorialOneRow,
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             VisualizerSettingsSection()
         }
@@ -1308,6 +1440,23 @@ internal fun PlaybackSettingsPage(
 
                     SettingsDivider()
 
+                    // Reads and writes its own snapshot, like Pitch below: the
+                    // player reads the preference fresh when it adds songs.
+                    val queueContext = androidx.compose.ui.platform.LocalContext.current
+                    val queuePrefs = androidx.compose.runtime.remember(queueContext) {
+                        com.ivor.ivormusic.data.ThemePreferences(queueContext)
+                    }
+                    val skipRecent by queuePrefs.queueSkipRecent.collectAsState()
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.History,
+                        title = stringResource(R.string.sp_queue_skip_recent),
+                        subtitle = stringResource(R.string.sp_queue_skip_recent_sub),
+                        enabled = skipRecent,
+                        onToggle = queuePrefs::setQueueSkipRecent
+                    )
+
+                    SettingsDivider()
+
                     // Reads and writes its own snapshot, as the newer pages do,
                     // rather than threading through SettingsScreen: the player
                     // and the service follow the preference live.
@@ -1352,7 +1501,7 @@ internal fun PlaybackSettingsPage(
                 SettingsCard {
                     // Shows what is playing on the user's Discord profile
                     // through the Discord app itself. Needs no account in
-                    // Veyraq - it publishes as the Veyraq application - so the
+                    // Koda - it publishes as the Koda application - so the
                     // copy says exactly that.
                     SettingsToggleRow(
                         icon = Icons.Rounded.Public,
@@ -2305,17 +2454,23 @@ internal fun StorageSettingsPage(
         item {
             SettingsSection(title = stringResource(R.string.sp_downloads)) {
                 SettingsCard {
+                    // Android 8 and 9 cannot publish to Downloads/Koda without a
+                    // storage permission (DownloadStorage), so downloads there
+                    // are always private and the row says so.
+                    val sharedDownloads =
+                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
                     SettingsToggleRow(
                         icon = Icons.Rounded.Security,
                         title = stringResource(R.string.sp_private_downloads),
-                        subtitle = if (privateDownloadsEnabled) {
-                            stringResource(R.string.sp_private_downloads_on)
-                        } else {
-                            stringResource(R.string.sp_private_downloads_off)
+                        subtitle = when {
+                            !sharedDownloads -> stringResource(R.string.sp_private_downloads_always)
+                            privateDownloadsEnabled -> stringResource(R.string.sp_private_downloads_on)
+                            else -> stringResource(R.string.sp_private_downloads_off)
                         },
-                        enabled = privateDownloadsEnabled,
+                        enabled = privateDownloadsEnabled || !sharedDownloads,
                         onToggle = onPrivateDownloadsEnabledToggle,
-                        explanation = stringResource(R.string.si_private_downloads)
+                        explanation = stringResource(R.string.si_private_downloads),
+                        available = sharedDownloads
                     )
                     // The defaults the music download sheet opens on, and what
                     // a download started without it uses. Read and written
@@ -2355,6 +2510,24 @@ internal fun StorageSettingsPage(
                             downloadLyrics = it
                             ThemePreferences.setSaveLyricsWithDownloads(downloadContext, it)
                         }
+                    )
+                    // Public .lrc files are what other players read beside a
+                    // song; off, Koda keeps its copy private. Meaningless when
+                    // lyrics are not saved or downloads are private anyway.
+                    var lyricsFilesBeside by remember {
+                        mutableStateOf(ThemePreferences.saveLyricsFilesBesideSongs(downloadContext))
+                    }
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Lyrics,
+                        title = stringResource(R.string.sp_download_lyrics_files),
+                        subtitle = stringResource(R.string.sp_download_lyrics_files_sub),
+                        enabled = lyricsFilesBeside,
+                        onToggle = {
+                            lyricsFilesBeside = it
+                            ThemePreferences.setSaveLyricsFilesBesideSongs(downloadContext, it)
+                        },
+                        explanation = stringResource(R.string.si_download_lyrics_files),
+                        available = downloadLyrics && sharedDownloads && !privateDownloadsEnabled
                     )
                 }
                 SettingsFootnote(
@@ -2904,11 +3077,34 @@ internal fun AdvancedSettingsPage(
     onReportBug: () -> Unit,
     onOpenTimeLimit: () -> Unit,
     onOpenAutoHelp: () -> Unit,
+    onOpenLossless: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    // The row says what the lossless page holds, as every way in does. Read
+    // off the main thread: the store is encrypted.
+    val lossless by androidx.compose.runtime.produceState<com.ivor.ivormusic.data.lossless.LosslessConfig?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.ivor.ivormusic.data.lossless.LosslessSettings.read(context) }.getOrNull()
+        }
+    }
 
     SettingsDetailScaffold(title = stringResource(R.string.settings_advanced), onBack = onBack) {
+        item {
+            SettingsSection(title = stringResource(R.string.lossless_section_audio)) {
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Rounded.GraphicEq,
+                        title = stringResource(R.string.lossless_title),
+                        subtitle = losslessSummary(lossless),
+                        onClick = onOpenLossless,
+                        showChevron = true,
+                        explanation = stringResource(R.string.lossless_explanation)
+                    )
+                }
+            }
+        }
+
         // The old screen showed this section to everyone. It only means
         // anything on the OEMs that break background playback and MediaStore,
         // so lead with why it is here.
@@ -3018,7 +3214,7 @@ internal fun AdvancedSettingsPage(
 
                     // The Auto sideload wall is the one Auto problem no code
                     // can fix, and it fails silently: Auto simply never lists
-                    // Veyraq. Saying so converts a "the app is broken" into a
+                    // Koda. Saying so converts a "the app is broken" into a
                     // solvable toggle.
                     SettingsRow(
                         icon = Icons.Rounded.DirectionsCar,
@@ -3112,7 +3308,14 @@ private fun FrameInterpolationRateChoice(
 ) {
     val context = LocalContext.current
     val screenHz = remember(context) {
-        val display = runCatching { context.display }.getOrNull()
+        val display = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                context.display
+            } else {
+                @Suppress("DEPRECATION")
+                (context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+            }
+        }.getOrNull()
         val mode = display?.mode
         display?.supportedModes
             ?.filter { mode == null || (it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight) }

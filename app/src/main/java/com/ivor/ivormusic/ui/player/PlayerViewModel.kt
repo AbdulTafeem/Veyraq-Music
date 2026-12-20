@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 
 @UnstableApi
-class PlayerViewModel(private val context: Context) : ViewModel() {
+class PlayerViewModel(private val context: Context) : ViewModel(), com.ivor.ivormusic.cloud.LiveQueueHost {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
@@ -321,6 +321,51 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
         viewModelScope.launch {
             likedSongsRepository.likedSongIds.collect { updateCurrentSongLikedStatus() }
         }
+        // Koda Cloud's other devices edit the queue through here while this
+        // screen lives, so the list it shows stays the one that plays.
+        com.ivor.ivormusic.cloud.CloudLive.setHost(this)
+    }
+
+    // --- Koda Cloud: another device's edits and Play here (cloud/CloudLive.kt) ---
+
+    override fun liveAddToQueue(song: Song, playNext: Boolean) {
+        if (playNext) playNext(song) else addToQueue(song)
+    }
+
+    /** [upcomingIndex] counts from the song after the current one, as Koda for iPhone sends it. */
+    override fun liveMoveQueueItem(occurrenceId: String, upcomingIndex: Int) {
+        val queue = _currentQueue.value
+        val from = queue.indexOfFirst { it.id == occurrenceId }
+        if (from < 0) return
+        val to = (currentIndexInQueue() + 1 + upcomingIndex).coerceIn(0, queue.lastIndex)
+        moveQueueItem(from, to)
+    }
+
+    override fun liveRemoveQueueItem(occurrenceId: String) = removeQueueItem(occurrenceId)
+
+    override fun livePlaySong(song: Song) = playSong(song)
+
+    override fun livePlayQueue(songs: List<Song>) = playQueue(songs)
+
+    /**
+     * Plays a queue another device handed over, as the same occurrences, from
+     * its position. The service is told first that the queue arrives in its
+     * handed-over order, so turning shuffle on for it shuffles nothing again.
+     */
+    override fun liveTake(handed: com.ivor.ivormusic.cloud.CloudLive.HandedQueue): Boolean {
+        val ctrl = controller ?: return false
+        if (handed.items.isEmpty()) return false
+        ctrl.sendCustomCommand(
+            androidx.media3.session.SessionCommand(MusicService.CMD_ADOPT_HANDOFF_ORDER, android.os.Bundle.EMPTY),
+            android.os.Bundle().apply {
+                putBoolean(MusicService.ARG_HANDOFF_SHUFFLED, handed.shuffled)
+                putStringArrayList(MusicService.ARG_HANDOFF_ORDER, ArrayList(handed.unshuffledOrder))
+            },
+        )
+        ctrl.shuffleModeEnabled = handed.shuffled
+        ctrl.repeatMode = handed.repeatMode
+        playQueueItems(handed.items, handed.startIndex, handed.positionMs)
+        return true
     }
 
     private fun seedRecentSongs() {
@@ -530,6 +575,10 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
             syncStateFromController(ctrl)
 
             ctrl.addListener(object : Player.Listener {
+                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                    publishTracks(tracks)
+                }
+
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     _isPlaying.value = isPlaying
                     // Clear buffering state when playback actually starts
@@ -666,7 +715,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
                         // Cancel previous job if any
                         playRecordingJob?.cancel()
                         
-                        // Sync history with YouTube and Local Stats
+                        // Remember it as heard lately, so Shuffle opens on something else.
                         // CRITICAL: Only record play if it's a new song or a deliberate repeat/auto-next.
                         // We filter out transitions caused by Media Item Replacement (Resolution) 
                         // by checking if the ID actually changed.
@@ -683,11 +732,12 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
                                 if (isActive && (_isPlaying.value || controller?.playWhenReady == true)) {
                                     lastRecordedSongId = currentSongId
                                     recentSongIds += currentSongId
-                                    youTubeRepository.reportPlayback(currentSongId)
-                                    // The local listening history is written by
-                                    // the service (ListeningRecorder), which
-                                    // also records while this screen is gone and
-                                    // measures how long the song was heard.
+                                    // The local listening history and the
+                                    // account's YouTube history are both written
+                                    // by the service (ListeningRecorder,
+                                    // AccountPlayReporter), which also record
+                                    // while this screen is gone and count only
+                                    // time the song was heard.
                                 }
                             }
                         }
@@ -736,6 +786,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
      * Called when the app reconnects to a session that's already playing.
      */
     private fun syncStateFromController(ctrl: MediaController) {
+        publishTracks(ctrl.currentTracks)
         // Sync playback state
         _isPlaying.value = ctrl.isPlaying
         _playWhenReady.value = ctrl.playWhenReady
@@ -1011,8 +1062,10 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
         radioSeedId = song.id
         radioJob = viewModelScope.launch {
             try {
+                val heard = recentlyHeardIds()
                 var radio = youTubeRepository.getRelatedSongs(song.id)
-                    .filter { it.id != song.id }
+                    .filter { it.id != song.id && it.id !in heard }
+                    .distinctBy { it.id }
 
                 // Radio came back empty (no /next mix, or the call failed):
                 // fall back to the taste-profile continuation so the user
@@ -1020,7 +1073,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
                 if (radio.isEmpty()) {
                     radio = recommendationEngine.getQueueContinuation(
                         currentSong = song,
-                        excludeIds = setOf(song.id),
+                        excludeIds = heard + song.id,
                         limit = 20
                     )
                 }
@@ -1119,7 +1172,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
                 // seeds from the user's local taste profile (top artists).
                 val newSongs = recommendationEngine.getQueueContinuation(
                     currentSong = _currentSong.value,
-                    excludeIds = _currentQueue.value.map { it.song.id }.toSet(),
+                    excludeIds = _currentQueue.value.map { it.song.id }.toSet() + recentlyHeardIds(),
                     limit = 10
                 )
 
@@ -1133,6 +1186,30 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
             } finally {
                 _isLoadingMore.value = false
             }
+        }
+    }
+
+    /**
+     * Songs played in the last day, when "Skip songs you just heard" is on, for
+     * the app's own top-ups to leave out. Empty when it is off or the history
+     * cannot be read, so a failure only means the songs are not filtered.
+     * Read fresh each time: the switch lives on the settings page's own
+     * preferences instance.
+     */
+    private suspend fun recentlyHeardIds(): Set<String> {
+        if (!themePreferences.isQueueSkipRecentEnabled()) return emptySet()
+        val since = System.currentTimeMillis() - RECENTLY_HEARD_WINDOW_MS
+        return try {
+            statsRepository.loadHistory()
+                .asSequence()
+                .filter { it.timestamp >= since }
+                .map { it.songId }
+                .toSet()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            KLog.e("PlayerViewModel", "Could not read the recent plays", e)
+            emptySet()
         }
     }
 
@@ -1492,6 +1569,23 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     /**
+     * What the player is decoding when it is lossless, null otherwise: read
+     * off the selected audio track, so it holds for lossless streams,
+     * lossless downloads and the device's own FLACs alike.
+     */
+    private val _audioQuality = MutableStateFlow<PlaybackAudioQuality?>(null)
+    val audioQuality: StateFlow<PlaybackAudioQuality?> = _audioQuality.asStateFlow()
+
+    /** The selected audio track's facts, lossless or not, for the quality sheet. */
+    private val _audioTrack = MutableStateFlow<AudioTrackInfo?>(null)
+    val audioTrack: StateFlow<AudioTrackInfo?> = _audioTrack.asStateFlow()
+
+    private fun publishTracks(tracks: androidx.media3.common.Tracks) {
+        _audioQuality.value = PlaybackAudioQuality.from(tracks)
+        _audioTrack.value = AudioTrackInfo.from(tracks)
+    }
+
+    /**
      * Set the playback rate.
      *
      * @param persist false while a slider is still under the finger: the rate
@@ -1691,11 +1785,17 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
         }
     }
 
+    /**
+     * A downloaded song waiting on "Delete this download?". The same button
+     * downloads and deletes, from seven places, and people lent their phone
+     * lost songs to one tap (#399), so deleting always asks first.
+     */
+    private val _pendingSongDeletion = MutableStateFlow<Song?>(null)
+    val pendingSongDeletion: StateFlow<Song?> = _pendingSongDeletion.asStateFlow()
+
     fun toggleDownload(song: Song) {
         if (downloadRepository.isDownloaded(song.id)) {
-            viewModelScope.launch {
-                downloadRepository.deleteDownload(song.id)
-            }
+            _pendingSongDeletion.value = song
         } else if (!downloadRepository.isLocalOriginal(song) && !isDownloading(song.id)) {
             _pendingSongDownload.value = song
         }
@@ -1703,6 +1803,16 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
 
     fun dismissPendingSongDownload() {
         _pendingSongDownload.value = null
+    }
+
+    fun confirmPendingSongDeletion() {
+        val song = _pendingSongDeletion.value ?: return
+        _pendingSongDeletion.value = null
+        viewModelScope.launch { downloadRepository.deleteDownload(song.id) }
+    }
+
+    fun dismissPendingSongDeletion() {
+        _pendingSongDeletion.value = null
     }
 
     fun confirmPendingSongDownload(options: com.ivor.ivormusic.data.MusicDownloadOptions) {
@@ -2032,6 +2142,7 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        com.ivor.ivormusic.cloud.CloudLive.clearHost(this)
         controllerFuture?.let(MediaController::releaseFuture)
     }
 
@@ -2056,3 +2167,6 @@ class PlayerViewModel(private val context: Context) : ViewModel() {
         themePreferences.setCrossfadeDuration(durationMs)
     }
 }
+
+/** How far back "Skip songs you just heard" looks: a day of plays. */
+private const val RECENTLY_HEARD_WINDOW_MS = 24L * 60 * 60 * 1000

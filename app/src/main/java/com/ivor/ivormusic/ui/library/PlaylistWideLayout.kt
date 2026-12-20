@@ -57,6 +57,7 @@ internal data class LibraryOpenItem(
     val playlistId: String? = null,
     val albumName: String? = null,
     val artistName: String? = null,
+    val genreName: String? = null,
 )
 
 internal val LocalLibraryOpenItem =
@@ -90,7 +91,7 @@ internal fun LibraryDetailPlaceholder(
             modifier = Modifier.padding(horizontal = 32.dp)
         ) {
             Surface(
-                shape = CircleShape,
+                shape = androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape(),
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(112.dp)
             ) {
