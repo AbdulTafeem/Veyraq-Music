@@ -15,7 +15,7 @@ import java.io.OutputStream
  * Where a download lands in the user's shared storage.
  *
  * Both live under the public Downloads directory so they show up in the Files
- * app as Downloads > Koda > Music / Video. [Environment.DIRECTORY_DOWNLOADS] is
+ * app as Downloads > Veyraq > Music / Video. [Environment.DIRECTORY_DOWNLOADS] is
  * the string "Download" (singular) even though Files displays it as "Downloads"
  * - do not spell it out by hand.
  */
