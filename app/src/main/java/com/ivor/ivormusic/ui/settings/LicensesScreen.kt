@@ -89,7 +89,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Veyraq is based on Veyraq by ivorisnoob (GPL-3.0)",
+                            text = "Veyraq is based on Koda by ivorisnoob (GPL-3.0)",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface

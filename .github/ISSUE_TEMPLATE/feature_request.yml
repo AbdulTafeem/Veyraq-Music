@@ -7,13 +7,13 @@ body:
       value: |
         Ideas are welcome. Two things worth knowing before you write, because they save everyone time.
 
-        **Check [ROADMAP.md](https://github.com/AbdulTafeem/Lumina/blob/main/ROADMAP.md) first.** A fair amount is already planned and
+        **Check [ROADMAP.md](https://github.com/AbdulTafeem/Veyraq-Music/blob/main/ROADMAP.md) first.** A fair amount is already planned and
         written up in detail, including widgets, tablet layouts, Android Auto, crossfade,
         channel screens, playlist covers, backup and restore, and voice search. If your idea is
         already there, adding what you specifically want out of it is more useful than a new issue.
 
         **Veyraq is built ground-up on Material 3 Expressive**, and an alternate or "classic" design
-        language is not something the project will take on. See [DESIGN.md](https://github.com/AbdulTafeem/Lumina/blob/main/DESIGN.md)
+        language is not something the project will take on. See [DESIGN.md](https://github.com/AbdulTafeem/Veyraq-Music/blob/main/DESIGN.md)
         for why. Specific complaints about a radius, a spacing, or one animation are completely fair
         and are treated as normal work.
 

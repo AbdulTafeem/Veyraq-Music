@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Veyraq is developed by a small team and ships as APKs from the [Releases](https://github.com/AbdulTafeem/Lumina/releases) page. There are no long-term support branches.
+Veyraq is developed by a small team and ships as APKs from the [Releases](https://github.com/AbdulTafeem/Veyraq-Releases/releases) page. There are no long-term support branches.
 
 | Version | Supported |
 | --- | --- |
@@ -13,9 +13,9 @@ If a fix is needed, it goes into the next release rather than being backported.
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue, and do not post it in the Telegram chat.** Both are public, and a working exploit against the session storage would put people's Google accounts at risk before a fix exists.
+**Please do not open a public issue, and do not post it in public discussions.** Both are public, and a working exploit against the session storage would put people's Google accounts at risk before a fix exists.
 
-Report privately through GitHub: go to the [Security tab](https://github.com/AbdulTafeem/Lumina/security/advisories) and choose **Report a vulnerability**. This opens a private advisory visible only to the maintainers.
+Report privately through GitHub: go to the [Security tab](https://github.com/AbdulTafeem/Veyraq-Music/security/advisories) and choose **Report a vulnerability**. This opens a private advisory visible only to the maintainers.
 
 Useful things to include, roughly in order of value:
 
@@ -49,6 +49,6 @@ To save you the time of writing them up:
 
 ## A note on where you got the APK
 
-Veyraq is distributed through GitHub Releases and the Telegram channel. An APK from anywhere else, including any listing claiming to be Veyraq on an app store, is not something this project publishes or can vouch for. A modified build could ship with the session-handling code changed, and you would have no way to tell from the outside.
+Veyraq is distributed exclusively through GitHub Releases. An APK from anywhere else, including any listing claiming to be Veyraq on an app store, is not something this project publishes or can vouch for. A modified build could ship with the session-handling code changed, and you would have no way to tell from the outside.
 
-If you are unsure, install from [Releases](https://github.com/AbdulTafeem/Lumina/releases) and check that the signing certificate matches the build you had previously. Android will refuse to install an update signed with a different key, which is itself a useful signal.
+If you are unsure, install from [Releases](https://github.com/AbdulTafeem/Veyraq-Releases/releases) and check that the signing certificate matches the build you had previously. Android will refuse to install an update signed with a different key, which is itself a useful signal.

@@ -33,11 +33,11 @@ Changelog:
 - Fixed the queue scrolling back to the top after you move a song.
 ```
 
-A pull request from a fork does not get a CI build on its own; that is deliberate, because building it means running the fork's Gradle build with the project's runners. A maintainer builds it when reviewing. Once it is merged into `beta`, a signed build goes to the beta testers in the [Telegram chat](https://github.com/AbdulTafeem/Lumina/issues).
+A pull request from a fork does not get a CI build on its own; that is deliberate, because building it means running the fork's Gradle build with the project's runners. A maintainer builds it when reviewing. Once it is merged into `beta`, a signed build goes to the beta testers on [GitHub Releases](https://github.com/AbdulTafeem/Veyraq-Releases/releases).
 
 ## Development Setup
 
-1. **Clone the repo**: `git clone https://github.com/AbdulTafeem/Lumina.git`
+1. **Clone the repo**: `git clone https://github.com/AbdulTafeem/Veyraq-Music.git`
 2. **Open in Android Studio**: Use the latest stable version of Android Studio (Ladybug or newer).
 3. **Sync Gradle**: Let the dependencies download.
 4. **Run**: You're ready to start building!
