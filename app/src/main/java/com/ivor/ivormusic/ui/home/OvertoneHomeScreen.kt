@@ -270,19 +270,6 @@ fun OvertoneHomeScreen(
         )
     }
 
-    val collapseProgress by remember(listState) {
-        derivedStateOf {
-            when {
-                listState.firstVisibleItemIndex > 0 -> 1f
-                else -> (listState.firstVisibleItemScrollOffset / 150f).coerceIn(0f, 1f)
-            }
-        }
-    }
-
-    val titleFontSizeSp = (34f - 12f * collapseProgress).sp
-    val titleTopPadding = (12f - 4f * collapseProgress).coerceAtLeast(4f).dp
-    val titleBottomPadding = (10f - 4f * collapseProgress).coerceAtLeast(6f).dp
-
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -296,24 +283,36 @@ fun OvertoneHomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        item(key = "overtone_collapsing_header") {
+        item(key = "overtone_collapsing_header", contentType = "header") {
+            val collapseProgress by remember(listState) {
+                derivedStateOf {
+                    when {
+                        listState.firstVisibleItemIndex > 0 -> 1f
+                        else -> (listState.firstVisibleItemScrollOffset / 150f).coerceIn(0f, 1f)
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = 20.dp,
                         end = 20.dp,
-                        top = titleTopPadding,
-                        bottom = titleBottomPadding
+                        top = 12.dp,
+                        bottom = 8.dp
                     )
                     .graphicsLayer {
-                        translationY = -8f * collapseProgress
+                        val s = 1f - 0.24f * collapseProgress
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        translationY = -6f * collapseProgress
                     }
             ) {
                 Text(
                     text = "Home",
                     style = MaterialTheme.typography.displaySmall.copy(
-                        fontSize = titleFontSizeSp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.6f).sp
                     ),
@@ -636,16 +635,13 @@ private fun OvertoneHeroPagerCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
+        val coverSongs = remember(slide.queue) {
+            slide.queue.filter { it.albumArtUri != null || !it.thumbnailUrl.isNullOrBlank() }.take(3)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp)
-                .shadow(
-                    elevation = 10.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    ambientColor = slide.startColor.copy(alpha = 0.25f),
-                    spotColor = slide.endColor.copy(alpha = 0.30f)
-                )
                 .clip(RoundedCornerShape(28.dp))
                 .background(
                     brush = Brush.linearGradient(
@@ -653,14 +649,99 @@ private fun OvertoneHeroPagerCard(
                     )
                 )
         ) {
-            Icon(
-                imageVector = slide.icon,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.22f),
-                modifier = Modifier
-                    .size(92.dp)
-                    .align(Alignment.Center)
-            )
+            if (coverSongs.isNotEmpty()) {
+                // Full-bleed blurred/tinted hero backdrop from top track
+                val heroTrack = coverSongs[0]
+                com.ivor.ivormusic.ui.components.VideoThumbnail(
+                    thumbnailUrl = heroTrack.albumArtUri?.toString() ?: heroTrack.thumbnailUrl,
+                    highResThumbnailUrl = heroTrack.albumArtUri?.toString() ?: heroTrack.highResThumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = 0.42f }
+                )
+
+                // Stacked live album art collage on the right
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .size(width = 154.dp, height = 136.dp)
+                ) {
+                    coverSongs.getOrNull(2)?.let { s3 ->
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .align(Alignment.BottomStart)
+                                .graphicsLayer { rotationZ = -11f }
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(1.5.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                        ) {
+                            com.ivor.ivormusic.ui.components.VideoThumbnail(
+                                thumbnailUrl = s3.albumArtUri?.toString() ?: s3.thumbnailUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    coverSongs.getOrNull(1)?.let { s2 ->
+                        Box(
+                            modifier = Modifier
+                                .size(94.dp)
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer { rotationZ = 7f }
+                                .clip(RoundedCornerShape(20.dp))
+                                .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                        ) {
+                            com.ivor.ivormusic.ui.components.VideoThumbnail(
+                                thumbnailUrl = s2.albumArtUri?.toString() ?: s2.thumbnailUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(106.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(22.dp))
+                            .border(2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(22.dp))
+                    ) {
+                        com.ivor.ivormusic.ui.components.VideoThumbnail(
+                            thumbnailUrl = heroTrack.albumArtUri?.toString() ?: heroTrack.thumbnailUrl,
+                            highResThumbnailUrl = heroTrack.albumArtUri?.toString() ?: heroTrack.highResThumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                // Rich bottom gradient scrim for crisp white typography
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.12f),
+                                0.55f to slide.endColor.copy(alpha = 0.45f),
+                                1.0f to Color.Black.copy(alpha = 0.68f)
+                            )
+                        )
+                )
+            } else {
+                Icon(
+                    imageVector = slide.icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.22f),
+                    modifier = Modifier
+                        .size(92.dp)
+                        .align(Alignment.Center)
+                )
+            }
             Text(
                 text = slide.cardTitle,
                 style = MaterialTheme.typography.headlineSmall.copy(
