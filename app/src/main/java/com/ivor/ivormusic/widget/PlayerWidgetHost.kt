@@ -69,7 +69,8 @@ internal object PlayerWidgetHost {
      * session. Reads the store, and only falls back to a session bind when the
      * store has never been written - a widget added before this build ever ran.
      */
-    suspend fun ensureSeeded(context: Context) {
+    suspend fun ensureSeeded(rawContext: Context) {
+        val context = com.ivor.ivormusic.util.AppLocaleManager.wrapContext(rawContext)
         if (seeded) return
         loadLock.withLock {
             if (seeded) return

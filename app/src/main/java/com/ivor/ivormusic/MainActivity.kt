@@ -153,6 +153,15 @@ class MainActivity : ComponentActivity() {
     private var foregroundedAtMs = 0L
     private var appTimeTicker: kotlinx.coroutines.Job? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.ivor.ivormusic.util.AppLocaleManager.wrapContext(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.ivor.ivormusic.util.AppLocaleManager.syncFromSystem(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // No exit-animation listener, on purpose [scar]. Setting one asks the
         // system to hand the splash view over to the app, and on Android 12
@@ -366,7 +375,30 @@ class MainActivity : ComponentActivity() {
                 // upright the cutout is under the status bar, which pages
                 // must stay clear of whatever this says.
                 val drawBesideCutout by themeViewModel.drawBesideCutout.collectAsState()
+                val selectedLanguageTag by com.ivor.ivormusic.util.AppLocaleManager.selectedTag.collectAsState()
+                val baseComposeContext = androidx.compose.ui.platform.LocalContext.current
+                val baseComposeConfig = androidx.compose.ui.platform.LocalConfiguration.current
+                val localizedComposeContext = androidx.compose.runtime.remember(baseComposeContext, selectedLanguageTag) {
+                    com.ivor.ivormusic.util.AppLocaleManager.wrapContext(baseComposeContext)
+                }
+                val localizedComposeConfig = androidx.compose.runtime.remember(baseComposeConfig, selectedLanguageTag) {
+                    android.content.res.Configuration(baseComposeConfig).apply {
+                        val loc = com.ivor.ivormusic.util.AppLocaleManager.resolveLocale(selectedLanguageTag)
+                        setLocale(loc)
+                        setLayoutDirection(loc)
+                    }
+                }
+                val resolvedLayoutDirection = androidx.compose.runtime.remember(selectedLanguageTag, localizedComposeConfig) {
+                    if (localizedComposeConfig.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
+                        androidx.compose.ui.unit.LayoutDirection.Rtl
+                    } else {
+                        androidx.compose.ui.unit.LayoutDirection.Ltr
+                    }
+                }
                 androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalContext provides localizedComposeContext,
+                    androidx.compose.ui.platform.LocalConfiguration provides localizedComposeConfig,
+                    androidx.compose.ui.platform.LocalLayoutDirection provides resolvedLayoutDirection,
                     com.ivor.ivormusic.ui.video.LocalVideoListLayout provides videoListLayout,
                     androidx.compose.ui.platform.LocalUriHandler provides inAppUriHandler,
                     com.ivor.ivormusic.ui.theme.LocalDrawBesideCutout provides drawBesideCutout,

@@ -215,6 +215,29 @@ internal fun AppearanceSettingsPage(
                         onToggle = onAmoledThemeToggle,
                         explanation = stringResource(R.string.si_amoled)
                     )
+                    SettingsDivider()
+                    val langContext = LocalContext.current
+                    val activeLanguageTag by com.ivor.ivormusic.util.AppLocaleManager.selectedTag.collectAsState()
+                    var showLanguageSheet by remember { mutableStateOf(false) }
+                    val currentLanguageLabel = com.ivor.ivormusic.util.AppLocaleManager.nativeNameForTag(activeLanguageTag)
+                        ?: stringResource(R.string.sp_app_language_system)
+                    SettingsRow(
+                        icon = Icons.Rounded.Public,
+                        title = stringResource(R.string.sp_app_language),
+                        subtitle = currentLanguageLabel,
+                        onClick = { showLanguageSheet = true },
+                        showChevron = true
+                    )
+                    if (showLanguageSheet) {
+                        AppLanguageSheet(
+                            selectedTag = activeLanguageTag,
+                            onSelect = { tag ->
+                                com.ivor.ivormusic.util.AppLocaleManager.setLanguage(langContext, tag)
+                                showLanguageSheet = false
+                            },
+                            onDismiss = { showLanguageSheet = false }
+                        )
+                    }
                 }
             }
         }
@@ -3374,5 +3397,93 @@ private fun FrameInterpolationRateChoice(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppLanguageSheet(
+    selectedTag: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    com.ivor.ivormusic.ui.components.AdaptiveModalSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.sp_app_language_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.sp_app_language_sheet_sub),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            androidx.compose.foundation.lazy.LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(
+                    count = com.ivor.ivormusic.util.AppLocaleManager.supportedLanguages.size,
+                    key = { idx -> com.ivor.ivormusic.util.AppLocaleManager.supportedLanguages[idx].tag }
+                ) { idx ->
+                    val option = com.ivor.ivormusic.util.AppLocaleManager.supportedLanguages[idx]
+                    val isSelected = option.tag.equals(selectedTag, ignoreCase = true)
+                    val displayLabel = if (option.tag.isEmpty()) {
+                        stringResource(R.string.sp_app_language_system)
+                    } else {
+                        option.nativeLabel
+                    }
+                    Surface(
+                        onClick = { onSelect(option.tag) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = displayLabel,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

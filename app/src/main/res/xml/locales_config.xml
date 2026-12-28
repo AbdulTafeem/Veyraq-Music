@@ -24,6 +24,8 @@
     <locale android:name="he" />
     <locale android:name="fa" />
     <locale android:name="hi" />
+    <locale android:name="te" />
+    <locale android:name="ta" />
     <locale android:name="th" />
     <locale android:name="vi" />
     <locale android:name="id" />

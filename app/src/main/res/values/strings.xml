@@ -3767,4 +3767,8 @@
         <item quantity="other">Played %1$d times</item>
     </plurals>
     <string name="liquid_glass_demo">Liquid Glass</string>
+    <string name="sp_app_language">App language</string>
+    <string name="sp_app_language_system">System default</string>
+    <string name="sp_app_language_sheet_title">App language</string>
+    <string name="sp_app_language_sheet_sub">Changes apply immediately without interrupting playback</string>
 </resources>

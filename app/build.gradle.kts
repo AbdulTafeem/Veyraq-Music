@@ -63,6 +63,8 @@ android {
             "he",
             "fa",
             "hi",
+            "te",
+            "ta",
             "th",
             "vi",
             "id",

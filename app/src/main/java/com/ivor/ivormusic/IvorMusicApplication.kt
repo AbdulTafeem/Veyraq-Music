@@ -18,8 +18,14 @@ class IvorMusicApplication : Application(), ImageLoaderFactory {
      * it is built, so this is the one moment that catches them all.
      */
     override fun attachBaseContext(base: android.content.Context) {
-        super.attachBaseContext(base)
-        KodaProxy.install(base)
+        val localized = com.ivor.ivormusic.util.AppLocaleManager.wrapContext(base)
+        super.attachBaseContext(localized)
+        KodaProxy.install(localized)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.ivor.ivormusic.util.AppLocaleManager.syncFromSystem(this)
     }
 
     override fun onCreate() {

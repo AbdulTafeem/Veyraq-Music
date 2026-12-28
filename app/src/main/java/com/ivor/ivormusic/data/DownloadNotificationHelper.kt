@@ -37,7 +37,10 @@ import com.ivor.ivormusic.util.KLog
  * Promotion is only ever a *request*; the system decides, so nothing here may
  * assume the chip actually appeared.
  */
-class DownloadNotificationHelper(private val context: Context) {
+class DownloadNotificationHelper(baseContext: Context) {
+    private val rawContext: Context = baseContext
+    private val context: Context
+        get() = com.ivor.ivormusic.util.AppLocaleManager.wrapContext(rawContext)
 
     companion object {
         private const val TAG = "DownloadNotification"

@@ -460,6 +460,10 @@ class MusicService : MediaLibraryService() {
 
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.ivor.ivormusic.util.AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         KLog.i(TAG, "MusicService Creating...")

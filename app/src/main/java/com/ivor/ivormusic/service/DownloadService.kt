@@ -82,6 +82,10 @@ class DownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.ivor.ivormusic.util.AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         repository = DownloadRepository.getInstance(this)
