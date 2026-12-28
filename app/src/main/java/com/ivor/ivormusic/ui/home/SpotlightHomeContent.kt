@@ -1,4 +1,4 @@
-﻿package com.ivor.ivormusic.ui.home
+package com.ivor.ivormusic.ui.home
 import androidx.compose.ui.res.stringResource
 import com.ivor.ivormusic.R
 
@@ -69,8 +69,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.pointerInput
+import com.ivor.ivormusic.ui.theme.GlassQuality
+import com.ivor.ivormusic.ui.theme.LocalGlassQuality
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import coil.compose.AsyncImage
 import com.ivor.ivormusic.data.PlaylistDisplayItem
@@ -289,6 +301,63 @@ fun SpotlightHomeContent(
                 )
             }
         ) { barHeight ->
+        val res = androidx.compose.ui.platform.LocalContext.current.resources
+        val repeatShelfItems = remember(speedDial, playCounts) {
+            speedDial.map { song ->
+                ShelfItem(
+                    song.id,
+                    song.title,
+                    playCounts[song.id]?.let {
+                        res.getQuantityString(R.plurals.spotlight_plays, it, it)
+                    } ?: song.artist,
+                    song.albumArtUri?.toString() ?: song.thumbnailUrl,
+                    song.albumArtUri?.toString() ?: song.highResThumbnailUrl,
+                    mediaId = song.id,
+                )
+            }
+        }
+        val discoverySongShelfItems = remember(discoverySongs) {
+            discoverySongs.take(SHELF_ITEMS).map {
+                ShelfItem(
+                    it.id,
+                    it.title,
+                    it.artist,
+                    it.albumArtUri?.toString() ?: it.thumbnailUrl,
+                    it.albumArtUri?.toString() ?: it.highResThumbnailUrl,
+                    mediaId = it.id,
+                )
+            }
+        }
+        val discoveryAlbumShelfItems = remember(discoveryCollections.albums) {
+            discoveryCollections.albums.map { it.toShelfItem() }
+        }
+        val discoveryPlaylistShelfItems = remember(discoveryCollections.playlists) {
+            discoveryCollections.playlists.map { it.toShelfItem() }
+        }
+        val recentShelfItems = remember(recentlyPlayed) {
+            recentlyPlayed.take(SHELF_ITEMS).map {
+                ShelfItem(
+                    it.id,
+                    it.title,
+                    it.artist,
+                    it.albumArtUri?.toString() ?: it.thumbnailUrl,
+                    it.albumArtUri?.toString() ?: it.highResThumbnailUrl,
+                    mediaId = it.id,
+                )
+            }
+        }
+        val ownPlaylistShelfItems = remember(ownPlaylists) {
+            ownPlaylists.take(SHELF_ITEMS).map {
+                ShelfItem(
+                    it.id,
+                    it.name,
+                    if (it.itemCount >= 0) "${it.itemCount} songs" else it.uploaderName,
+                    it.thumbnailUrl,
+                    com.ivor.ivormusic.data.googleImageAtSize(it.thumbnailUrl, 512),
+                )
+            }
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -296,11 +365,35 @@ fun SpotlightHomeContent(
                 .background(MaterialTheme.colorScheme.background),
             contentPadding = contentPadding,
         ) {
-            item(key = "topbar") { Spacer(Modifier.height(barHeight)) }
+            item(key = "topbar", contentType = "spacer") { Spacer(Modifier.height(barHeight)) }
+
+            item(key = "ios-hero-header", contentType = "ios-header") {
+                SpotlightIosHeaderAndFilterBar(
+                    filter = filter,
+                    onFilterChange = {
+                        haptics.subtle()
+                        onFilterChange(it)
+                    },
+                    trackCount = songs.size,
+                )
+            }
 
             if (filter != SpotlightFilter.All) {
-                item(key = "view-header") {
+                item(key = "view-header", contentType = "header") {
                     SpotlightViewHeader(filter = filter, onBack = closeView)
+                }
+            }
+
+            if (filter == SpotlightFilter.All && recentlyPlayed.isNotEmpty()) {
+                item(key = "continue-listening", contentType = "card") {
+                    SpotlightContinueListeningCard(
+                        song = recentlyPlayed.first(),
+                        onPlay = {
+                            haptics.tick()
+                            onRecentClick(recentlyPlayed.first())
+                        },
+                        onLongPress = onSongLongPress?.let { press -> { press(recentlyPlayed.first()) } },
+                    )
                 }
             }
 
@@ -440,31 +533,36 @@ fun SpotlightHomeContent(
                 }
             }
 
+            if (filter == SpotlightFilter.All && songs.isNotEmpty()) {
+                item(key = "vibe-strip", contentType = "vibes") {
+                    SpotlightVibeMoodStrip(
+                        isOffline = isOffline,
+                        onOpenExplore = {
+                            haptics.subtle()
+                            onFilterChange(SpotlightFilter.Explore)
+                        },
+                        onShuffleVibe = {
+                            haptics.tick()
+                            val pool = if (likedSongs.size >= 4) likedSongs else songs
+                            if (pool.isNotEmpty()) onPlaySongs(pool, pool.random())
+                        },
+                    )
+                }
+            }
+
             if (filter == SpotlightFilter.All &&
                 speedDial.size >= SPEED_DIAL_MIN &&
                 com.ivor.ivormusic.data.HomeSection.SPEED_DIAL !in hiddenSections
             ) {
-                item(key = "repeat-header") {
+                item(key = "repeat-header", contentType = "header") {
                     SpotlightSectionHeader(
                         title = stringResource(R.string.spotlight_on_repeat),
                         subtitle = stringResource(R.string.spotlight_on_repeat_sub),
                     )
                 }
-                item(key = "repeat-shelf") {
-                    val res = androidx.compose.ui.platform.LocalContext.current.resources
+                item(key = "repeat-shelf", contentType = "shelf") {
                     SpotlightShelf(
-                        items = speedDial.map { song ->
-                            ShelfItem(
-                                song.id,
-                                song.title,
-                                playCounts[song.id]?.let {
-                                    res.getQuantityString(R.plurals.spotlight_plays, it, it)
-                                } ?: song.artist,
-                                song.albumArtUri?.toString() ?: song.thumbnailUrl,
-                                song.albumArtUri?.toString() ?: song.highResThumbnailUrl,
-                                mediaId = song.id,
-                            )
-                        },
+                        items = repeatShelfItems,
                         onClick = { id ->
                             speedDial.find { it.id == id }?.let { onPlaySongs(speedDial, it) }
                         },
@@ -506,18 +604,9 @@ fun SpotlightHomeContent(
                             onAction = { onPlaySongs(discoverySongs, discoverySongs.firstOrNull()) },
                         )
                     }
-                    item(key = "discovery-songs") {
+                    item(key = "discovery-songs", contentType = "shelf") {
                         SpotlightShelf(
-                            items = discoverySongs.take(SHELF_ITEMS).map {
-                                ShelfItem(
-                                    it.id,
-                                    it.title,
-                                    it.artist,
-                                    it.albumArtUri?.toString() ?: it.thumbnailUrl,
-                                    it.albumArtUri?.toString() ?: it.highResThumbnailUrl,
-                                    mediaId = it.id,
-                                )
-                            },
+                            items = discoverySongShelfItems,
                             onClick = { id ->
                                 discoverySongs.find { it.id == id }?.let { onPlaySongs(discoverySongs, it) }
                             },
@@ -533,7 +622,7 @@ fun SpotlightHomeContent(
                     }
                     item(key = "discovery-albums") {
                         SpotlightShelf(
-                            items = discoveryCollections.albums.map { it.toShelfItem() },
+                            items = discoveryAlbumShelfItems,
                             onClick = { id ->
                                 discoveryCollections.albums.find { it.id == id }
                                     ?.let(onPlaylistClick)
@@ -571,7 +660,7 @@ fun SpotlightHomeContent(
                     }
                     item(key = "discovery-playlists") {
                         SpotlightShelf(
-                            items = discoveryCollections.playlists.map { it.toShelfItem() },
+                            items = discoveryPlaylistShelfItems,
                             onClick = { id ->
                                 discoveryCollections.playlists.find { it.id == id }
                                     ?.let(onPlaylistClick)
@@ -590,18 +679,9 @@ fun SpotlightHomeContent(
                 item(key = "recent-header") {
                     SpotlightSectionHeader(title = stringResource(R.string.home_section_jump_back_in))
                 }
-                item(key = "recent-shelf") {
+                item(key = "recent-shelf", contentType = "shelf") {
                     SpotlightShelf(
-                        items = recentlyPlayed.take(SHELF_ITEMS).map {
-                            ShelfItem(
-                                it.id,
-                                it.title,
-                                it.artist,
-                                it.albumArtUri?.toString() ?: it.thumbnailUrl,
-                                it.albumArtUri?.toString() ?: it.highResThumbnailUrl,
-                                mediaId = it.id,
-                            )
-                        },
+                        items = recentShelfItems,
                         onClick = { id ->
                             recentlyPlayed.find { it.id == id }?.let(onRecentClick)
                         },
@@ -614,17 +694,9 @@ fun SpotlightHomeContent(
                     item(key = "playlists-header") {
                         SpotlightSectionHeader(title = stringResource(R.string.spotlight_your_playlists))
                     }
-                    item(key = "playlists-shelf") {
+                    item(key = "playlists-shelf", contentType = "shelf") {
                         SpotlightShelf(
-                            items = ownPlaylists.take(SHELF_ITEMS).map {
-                                ShelfItem(
-                                    it.id,
-                                    it.name,
-                                    if (it.itemCount >= 0) "${it.itemCount} songs" else it.uploaderName,
-                                    it.thumbnailUrl,
-                                    com.ivor.ivormusic.data.googleImageAtSize(it.thumbnailUrl, 512),
-                                )
-                            },
+                            items = ownPlaylistShelfItems,
                             onClick = { id ->
                                 ownPlaylists.find { it.id == id }?.let(onPlaylistClick)
                             },
@@ -878,6 +950,7 @@ private fun SpotlightRotation(
             Column(
                 modifier = Modifier
                     .width(92.dp)
+                    .iosSpringPress(0.94f)
                     .clip(RoundedCornerShape(20.dp))
                     .songRowClick(
                         onClick = { onClick(item) },
@@ -994,6 +1067,7 @@ private fun SpotlightMixCard(
             .padding(start = 16.dp, end = 16.dp, top = 20.dp)
             .widthIn(max = SPOTLIGHT_CARD_MAX_WIDTH)
             .fillMaxWidth()
+            .iosSpringPress(0.975f)
             .snowLedge(RoundedCornerShape(32.dp)),
     ) {
         Row(
@@ -1114,6 +1188,7 @@ private fun SpotlightWeekCard(week: WeekListening) {
             .padding(start = 16.dp, end = 16.dp, top = 28.dp)
             .widthIn(max = SPOTLIGHT_CARD_MAX_WIDTH)
             .fillMaxWidth()
+            .iosSpringPress(0.975f)
             .snowLedge(RoundedCornerShape(32.dp)),
     ) {
         Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
@@ -1252,12 +1327,13 @@ private fun SpotlightQuickPicks(
     onSongClick: (Song) -> Unit,
     onSongLongPress: ((Song) -> Unit)? = null,
 ) {
-    val pages = songs.chunked(QUICK_PICK_ROWS)
+    val pages = remember(songs) { songs.chunked(QUICK_PICK_ROWS) }
     val pagerState = rememberPagerState(pageCount = { pages.size })
 
     Column {
         HorizontalPager(
             state = pagerState,
+            beyondViewportPageCount = 1,
             // The next page shows at the end edge, so the block says it
             // swipes before anyone tries.
             contentPadding = PaddingValues(start = 16.dp, end = if (pages.size > 1) 40.dp else 16.dp),
@@ -1481,6 +1557,7 @@ private fun SpotlightBrowseTiles(onOpen: (SpotlightFilter) -> Unit) {
             Column(
                 modifier = Modifier
                     .width(124.dp)
+                    .iosSpringPress(0.95f)
                     .clip(RoundedCornerShape(24.dp))
                     .clickable { onOpen(view) }
                     .padding(horizontal = 4.dp, vertical = 8.dp),
@@ -1605,6 +1682,7 @@ internal fun SpotlightShelf(items: List<ShelfItem>, onClick: (String) -> Unit) {
             Column(
                 modifier = Modifier
                     .width(140.dp)
+                    .iosSpringPress(0.955f)
                     .clip(RoundedCornerShape(20.dp))
                     .clickable { onClick(item.id) }
                     .padding(bottom = 4.dp),
@@ -1964,5 +2042,288 @@ private fun SpotlightEmptyState(filter: SpotlightFilter) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* iOS Fluid Spring Physics & Spotlight Additions                      */
+/* ------------------------------------------------------------------ */
+
+private fun Modifier.iosSpringPress(pressedScale: Float = 0.965f): Modifier = composed {
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "iosSpringPress",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed = true
+                waitForUpOrCancellation()
+                pressed = false
+            }
+        }
+}
+
+private val IOS_QUICK_FILTERS = listOf(
+    SpotlightFilter.All,
+    SpotlightFilter.Recommended,
+    SpotlightFilter.Liked,
+    SpotlightFilter.Recent,
+    SpotlightFilter.Playlists,
+)
+
+@Composable
+private fun SpotlightIosHeaderAndFilterBar(
+    filter: SpotlightFilter,
+    onFilterChange: (SpotlightFilter) -> Unit,
+    trackCount: Int,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalGlassQuality.current != GlassQuality.OFF
+    val hour = remember { java.time.LocalTime.now().hour }
+    val greeting = when (hour) {
+        in 5..11 -> "Good Morning"
+        in 12..16 -> "Afternoon Focus"
+        in 17..21 -> "Evening Wind Down"
+        else -> "Late Night Vibes"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = greeting,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (trackCount > 0) {
+                    Text(
+                        text = "$trackCount tracks ready in your library",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IOS_QUICK_FILTERS.forEach { item ->
+                val selected = filter == item
+                val bgColor by animateColorAsState(
+                    targetValue = when {
+                        selected -> scheme.primary
+                        glassEnabled -> scheme.surfaceContainerHigh.copy(alpha = 0.72f)
+                        else -> scheme.surfaceContainerHigh
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "iosFilterBg",
+                )
+                val fgColor by animateColorAsState(
+                    targetValue = if (selected) scheme.onPrimary else scheme.onSurface,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "iosFilterFg",
+                )
+                Surface(
+                    onClick = { onFilterChange(item) },
+                    shape = CircleShape,
+                    color = bgColor,
+                    border = if (!selected && glassEnabled) {
+                        BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.45f))
+                    } else null,
+                    modifier = Modifier.iosSpringPress(0.94f),
+                ) {
+                    Text(
+                        text = spotlightFilterLabel(item),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = fgColor,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SpotlightContinueListeningCard(
+    song: Song,
+    onPlay: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalGlassQuality.current != GlassQuality.OFF
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = if (glassEnabled) scheme.surfaceContainerHigh.copy(alpha = 0.78f) else scheme.surfaceContainerHigh,
+        border = if (glassEnabled) BorderStroke(0.85.dp, scheme.outlineVariant.copy(alpha = 0.42f)) else null,
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .widthIn(max = SPOTLIGHT_CARD_MAX_WIDTH)
+            .fillMaxWidth()
+            .iosSpringPress(0.97f)
+            .songRowClick(onClick = onPlay, onLongClick = onLongPress),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(scheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                ShortcutImage(
+                    song.albumArtUri?.toString() ?: song.thumbnailUrl,
+                    song.albumArtUri?.toString() ?: song.highResThumbnailUrl,
+                )
+                com.ivor.ivormusic.ui.components.NowPlayingMark(song.id, Modifier.fillMaxSize(), barSize = 22.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "CONTINUE LISTENING",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.material3.FilledIconButton(
+                onClick = onPlay,
+                shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                ),
+                modifier = Modifier.size(42.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(R.string.spotlight_mix_play),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+private val CURATED_VIBES = listOf(
+    "Chill & Unwind",
+    "Deep Focus",
+    "High Energy",
+    "Late Night",
+    "Feel Good",
+)
+
+@Composable
+private fun SpotlightVibeMoodStrip(
+    isOffline: Boolean,
+    onOpenExplore: () -> Unit,
+    onShuffleVibe: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glassEnabled = LocalGlassQuality.current != GlassQuality.OFF
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+    ) {
+        Text(
+            text = "Instant Moods",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onBackground,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CURATED_VIBES.forEach { vibe ->
+                Surface(
+                    onClick = if (isOffline) onShuffleVibe else onOpenExplore,
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (glassEnabled) scheme.secondaryContainer.copy(alpha = 0.72f) else scheme.secondaryContainer,
+                    border = if (glassEnabled) BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.38f)) else null,
+                    modifier = Modifier.iosSpringPress(0.95f),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = scheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = vibe,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

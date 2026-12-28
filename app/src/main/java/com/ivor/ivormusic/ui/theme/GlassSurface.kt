@@ -92,6 +92,14 @@ fun rememberGlassTiltAngle(baseAngle: Float = 45f, enabled: Boolean = true): Sta
     return angleState
 }
 
+private class GlassOffsetHolder(var value: Offset = Offset.Zero)
+
+private class RenderEffectCache(
+    var effect: androidx.compose.ui.graphics.RenderEffect? = null,
+    var blurRadius: Float = -1f,
+    var useAgsl: Boolean = false
+)
+
 fun Modifier.recordGlassBackdrop(layer: GraphicsLayer?): Modifier =
     if (layer == null) this else this.drawWithContent {
         activeRecordingBackdropLayers.add(layer)
@@ -140,9 +148,10 @@ fun Modifier.liquidGlassBackdrop(
     if (backdropLayer == null || backdropLayer === LocalRecordedBackdropLayer.current || tokens.quality == GlassQuality.OFF) return this
     val density = LocalDensity.current
     val cornerRadiusPx = with(density) { cornerRadius.toPx() }
-    val blurRadiusPx = with(density) { tokens.blurRadius.toPx() * tokens.frost.coerceIn(0.0f, 1.5f) }
+    val blurRadiusPx = with(density) { (tokens.blurRadius.toPx() * tokens.frost.coerceIn(0.0f, 1.5f)).coerceAtMost(22f) }
     val localLayer = rememberGraphicsLayer()
-    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    val rootOffset = remember { GlassOffsetHolder() }
+    val effectCache = remember { RenderEffectCache() }
     val useAgsl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tokens.quality == GlassQuality.FULL && !tokens.reduceGlass
     val dynamicSheenAngle = tokens.sheenAngle
     val lensShader = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -151,19 +160,19 @@ fun Modifier.liquidGlassBackdrop(
 
     return this
         .onGloballyPositioned { coords ->
-            val pos = coords.positionInRoot()
-            if (pos != rootOffset) rootOffset = pos
+            rootOffset.value = coords.positionInRoot()
         }
         .drawWithContent {
             val w = size.width
             val h = size.height
             if (w > 1f && h > 1f && !activeRecordingBackdropLayers.contains(backdropLayer) && !activeRecordingBackdropLayers.contains(localLayer)) {
+                val offset = rootOffset.value
                 val recorded = runCatching {
                     activeRecordingBackdropLayers.add(localLayer)
                     try {
                         localLayer.record {
                             drawContext.canvas.save()
-                            drawContext.canvas.translate(-rootOffset.x, -rootOffset.y)
+                            drawContext.canvas.translate(-offset.x, -offset.y)
                             drawLayer(backdropLayer)
                             drawContext.canvas.restore()
                         }
@@ -172,47 +181,57 @@ fun Modifier.liquidGlassBackdrop(
                     }
                 }.isSuccess
                 if (recorded) {
-                if (useAgsl && lensShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val tx = if (touchOffset == Offset.Zero) w * 0.5f else touchOffset.x
-                    val ty = if (touchOffset == Offset.Zero) h * 0.5f else touchOffset.y
-                    val tintArgb = tokens.tintColor.toArgb()
-                    val rimArgb = tokens.rimHighlight.toArgb()
-                    lensShader.setFloatUniform("resolution", w, h)
-                    lensShader.setFloatUniform("touchPoint", tx, ty)
-                    lensShader.setFloatUniform("cornerRadius", cornerRadiusPx)
-                    lensShader.setFloatUniform("tintColor", android.graphics.Color.red(tintArgb) / 255f, android.graphics.Color.green(tintArgb) / 255f, android.graphics.Color.blue(tintArgb) / 255f, android.graphics.Color.alpha(tintArgb) / 255f)
-                    lensShader.setFloatUniform("rimColor", android.graphics.Color.red(rimArgb) / 255f, android.graphics.Color.green(rimArgb) / 255f, android.graphics.Color.blue(rimArgb) / 255f, android.graphics.Color.alpha(rimArgb) / 255f)
-                    lensShader.setFloatUniform("strength", tokens.strength)
-                    lensShader.setFloatUniform("depth", tokens.depth)
-                    lensShader.setFloatUniform("curvature", tokens.curvature)
-                    lensShader.setFloatUniform("dispersion", tokens.dispersion)
-                    lensShader.setFloatUniform("bend", tokens.bend)
-                    lensShader.setFloatUniform("bendWidth", tokens.bendWidth)
-                    lensShader.setFloatUniform("specular", tokens.specular)
-                    lensShader.setFloatUniform("sheenAngleRad", (dynamicSheenAngle * PI / 180.0).toFloat())
-                    lensShader.setFloatUniform("sheen", tokens.sheen)
-                    lensShader.setFloatUniform("sheenWidth", tokens.sheenWidth)
-                    lensShader.setFloatUniform("sheenFalloff", tokens.sheenFalloff)
-                    lensShader.setFloatUniform("glow", tokens.glow)
-                    lensShader.setFloatUniform("glowSpread", tokens.glowSpread)
-                    lensShader.setFloatUniform("glowFalloff", tokens.glowFalloff)
-                    lensShader.setFloatUniform("brightness", tokens.brightness)
-                    lensShader.setFloatUniform("saturation", tokens.saturate)
-                    lensShader.setFloatUniform("splay", tokens.splay)
-                    val shaderEffect = AndroidRenderEffect.createRuntimeShaderEffect(lensShader, "content")
-                    // Blur the backdrop first, then apply optical AGSL lens refraction & rim dispersion on top
-                    localLayer.renderEffect = if (blurRadiusPx > 0.5f) {
-                        val blurEffect = AndroidRenderEffect.createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP)
-                        AndroidRenderEffect.createChainEffect(blurEffect, shaderEffect)
+                    if (useAgsl && lensShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val tx = if (touchOffset == Offset.Zero) w * 0.5f else touchOffset.x
+                        val ty = if (touchOffset == Offset.Zero) h * 0.5f else touchOffset.y
+                        val tintArgb = tokens.tintColor.toArgb()
+                        val rimArgb = tokens.rimHighlight.toArgb()
+                        lensShader.setFloatUniform("resolution", w, h)
+                        lensShader.setFloatUniform("touchPoint", tx, ty)
+                        lensShader.setFloatUniform("cornerRadius", cornerRadiusPx)
+                        lensShader.setFloatUniform("tintColor", android.graphics.Color.red(tintArgb) / 255f, android.graphics.Color.green(tintArgb) / 255f, android.graphics.Color.blue(tintArgb) / 255f, android.graphics.Color.alpha(tintArgb) / 255f)
+                        lensShader.setFloatUniform("rimColor", android.graphics.Color.red(rimArgb) / 255f, android.graphics.Color.green(rimArgb) / 255f, android.graphics.Color.blue(rimArgb) / 255f, android.graphics.Color.alpha(rimArgb) / 255f)
+                        lensShader.setFloatUniform("strength", tokens.strength)
+                        lensShader.setFloatUniform("depth", tokens.depth)
+                        lensShader.setFloatUniform("curvature", tokens.curvature)
+                        lensShader.setFloatUniform("dispersion", tokens.dispersion)
+                        lensShader.setFloatUniform("bend", tokens.bend)
+                        lensShader.setFloatUniform("bendWidth", tokens.bendWidth)
+                        lensShader.setFloatUniform("specular", tokens.specular)
+                        lensShader.setFloatUniform("sheenAngleRad", (dynamicSheenAngle * PI / 180.0).toFloat())
+                        lensShader.setFloatUniform("sheen", tokens.sheen)
+                        lensShader.setFloatUniform("sheenWidth", tokens.sheenWidth)
+                        lensShader.setFloatUniform("sheenFalloff", tokens.sheenFalloff)
+                        lensShader.setFloatUniform("glow", tokens.glow)
+                        lensShader.setFloatUniform("glowSpread", tokens.glowSpread)
+                        lensShader.setFloatUniform("glowFalloff", tokens.glowFalloff)
+                        lensShader.setFloatUniform("brightness", tokens.brightness)
+                        lensShader.setFloatUniform("saturation", tokens.saturate)
+                        lensShader.setFloatUniform("splay", tokens.splay)
+                        if (effectCache.effect == null || effectCache.blurRadius != blurRadiusPx || !effectCache.useAgsl) {
+                            val shaderEffect = AndroidRenderEffect.createRuntimeShaderEffect(lensShader, "content")
+                            effectCache.effect = (if (blurRadiusPx > 0.5f) {
+                                val blurEffect = AndroidRenderEffect.createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP)
+                                AndroidRenderEffect.createChainEffect(blurEffect, shaderEffect)
+                            } else {
+                                shaderEffect
+                            }).asComposeRenderEffect()
+                            effectCache.blurRadius = blurRadiusPx
+                            effectCache.useAgsl = true
+                        }
+                        localLayer.renderEffect = effectCache.effect
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRadiusPx > 0.5f) {
+                        if (effectCache.effect == null || effectCache.blurRadius != blurRadiusPx || effectCache.useAgsl) {
+                            effectCache.effect = AndroidRenderEffect.createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
+                            effectCache.blurRadius = blurRadiusPx
+                            effectCache.useAgsl = false
+                        }
+                        localLayer.renderEffect = effectCache.effect
                     } else {
-                        shaderEffect
-                    }.asComposeRenderEffect()
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurRadiusPx > 0.5f) {
-                    localLayer.renderEffect = AndroidRenderEffect.createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP).asComposeRenderEffect()
-                } else {
-                    localLayer.renderEffect = null
-                }
-                runCatching { drawLayer(localLayer) }
+                        effectCache.effect = null
+                        localLayer.renderEffect = null
+                    }
+                    runCatching { drawLayer(localLayer) }
                 }
             }
             drawContent()
