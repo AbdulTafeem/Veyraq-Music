@@ -11,7 +11,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +39,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ivor.ivormusic.data.HomeSection
 import com.ivor.ivormusic.data.PlaylistDisplayItem
 import com.ivor.ivormusic.data.Song
 import com.ivor.ivormusic.data.isUnknownArtist
@@ -86,14 +86,6 @@ enum class OvertoneHomeStyle(val label: String) {
     OVERTONE("Overtone")
 }
 
-private enum class OvertoneSection {
-    HERO_PAGER,
-    RECOMMENDED,
-    CHARTS,
-    QUICK_PICKS,
-    CONTINUE_LISTENING
-}
-
 private data class OvertoneHeroSlide(
     val id: String,
     val kicker: String,
@@ -104,19 +96,8 @@ private data class OvertoneHeroSlide(
     val endColor: Color,
     val icon: ImageVector,
     val queue: List<Song>,
-    val targetPlaylist: PlaylistDisplayItem? = null,
-    val openLiked: Boolean = false,
-    val spinTrigger: Boolean = false
-)
-
-private data class OvertoneChartCardItem(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val startColor: Color,
-    val endColor: Color,
-    val icon: ImageVector,
-    val onClick: () -> Unit
+    val shuffleOnPlay: Boolean = false,
+    val openLiked: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -144,14 +125,11 @@ fun OvertoneHomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel? = null,
     videoMode: Boolean = false,
-    onVideoModeToggle: ((Boolean) -> Unit)? = null,
+    onVideoModeToggle: (Boolean) -> Unit = {},
+    showModeToggle: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
-    hiddenSections: Set<Any> = emptySet()
+    hiddenSections: Set<HomeSection> = emptySet()
 ) {
-    if (false) {
-        onProfileClick(); onSettingsClick(); onDownloadsClick()
-        viewModel?.hashCode(); videoMode.hashCode(); onVideoModeToggle?.hashCode()
-    }
 
     val haptics = LocalHapticFeedback.current
     val baseBg = MaterialTheme.colorScheme.background
@@ -196,7 +174,7 @@ fun OvertoneHomeScreen(
             .take(10)
     }
 
-    val heroSlides: List<OvertoneHeroSlide> = remember(songs, likedSongs, recommendedSongs, playlists) {
+    val heroSlides: List<OvertoneHeroSlide> = remember(songs, likedSongs, recommendedSongs) {
         val dailyQueue = (likedSongs + songs).distinctBy { it.id }.ifEmpty { songs }
         val newReleasesQueue = recommendedSongs.ifEmpty { songs }
         listOf(
@@ -210,7 +188,7 @@ fun OvertoneHomeScreen(
                 endColor = Color(0xFFE11D48),
                 icon = Icons.Rounded.CalendarMonth,
                 queue = dailyQueue,
-                spinTrigger = true
+                shuffleOnPlay = true
             ),
             OvertoneHeroSlide(
                 id = "new_releases",
@@ -221,8 +199,7 @@ fun OvertoneHomeScreen(
                 startColor = Color(0xFF8B5CF6),
                 endColor = Color(0xFF5B21B6),
                 icon = Icons.Rounded.NewReleases,
-                queue = newReleasesQueue,
-                targetPlaylist = playlists.firstOrNull()
+                queue = newReleasesQueue
             ),
             OvertoneHeroSlide(
                 id = "liked_blend",
@@ -235,37 +212,6 @@ fun OvertoneHomeScreen(
                 icon = Icons.Rounded.AutoAwesome,
                 queue = likedSongs.ifEmpty { songs },
                 openLiked = true
-            )
-        )
-    }
-
-    val chartCards: List<OvertoneChartCardItem> = remember(songs, likedSongs, recommendedSongs) {
-        val topPool = songs.ifEmpty { recommendedSongs }
-        val likedPool = likedSongs.ifEmpty { topPool }
-        listOf(
-            OvertoneChartCardItem(
-                id = "chart_top",
-                title = "Top 20 Picks",
-                subtitle = "Most played tracks",
-                startColor = Color(0xFFEA580C),
-                endColor = Color(0xFFBE123C),
-                icon = Icons.Rounded.TrendingUp,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (topPool.isNotEmpty()) onPlaySongs(topPool, topPool.first())
-                }
-            ),
-            OvertoneChartCardItem(
-                id = "chart_pulse",
-                title = "Fresh Pulse",
-                subtitle = "Energetic queue",
-                startColor = Color(0xFF0D9488),
-                endColor = Color(0xFF1D4ED8),
-                icon = Icons.Rounded.LocalFireDepartment,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (likedPool.isNotEmpty()) onPlaySongs(likedPool.shuffled(), null)
-                }
             )
         )
     }
@@ -292,7 +238,7 @@ fun OvertoneHomeScreen(
                     }
                 }
             }
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -300,14 +246,9 @@ fun OvertoneHomeScreen(
                         end = 20.dp,
                         top = 12.dp,
                         bottom = 8.dp
-                    )
-                    .graphicsLayer {
-                        val s = 1f - 0.24f * collapseProgress
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                        translationY = -6f * collapseProgress
-                    }
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Home",
@@ -317,12 +258,25 @@ fun OvertoneHomeScreen(
                         letterSpacing = (-0.6f).sp
                     ),
                     color = primaryText,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer {
+                        val s = 1f - 0.24f * collapseProgress
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        translationY = -6f * collapseProgress
+                    }
                 )
+                if (showModeToggle) {
+                    com.ivor.ivormusic.ui.components.ModeMorphButton(
+                        videoMode = videoMode,
+                        onVideoModeChange = onVideoModeToggle
+                    )
+                }
             }
         }
 
-        if (OvertoneSection.HERO_PAGER !in hiddenSections) {
+        if (HomeSection.OVERTONE_HERO !in hiddenSections) {
             item(key = "overtone_hero_pager") {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -341,9 +295,10 @@ fun OvertoneHomeScreen(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 when {
                                     slide.openLiked -> onOpenLiked()
-                                    slide.targetPlaylist != null -> onPlaylistClick(slide.targetPlaylist)
-                                    slide.spinTrigger -> onSpinClick("overtone_hero_${slide.id}")
-                                    slide.queue.isNotEmpty() -> onPlaySongs(slide.queue, slide.queue.first())
+                                    slide.shuffleOnPlay && slide.queue.isNotEmpty() ->
+                                        onPlaySongs(slide.queue.shuffled(), null)
+                                    slide.queue.isNotEmpty() ->
+                                        onPlaySongs(slide.queue, slide.queue.first())
                                 }
                             }
                         )
@@ -352,7 +307,7 @@ fun OvertoneHomeScreen(
             }
         }
 
-        if (OvertoneSection.RECOMMENDED !in hiddenSections) {
+        if (HomeSection.OVERTONE_RECOMMENDED !in hiddenSections) {
             item(key = "overtone_recommended_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -404,11 +359,11 @@ fun OvertoneHomeScreen(
             }
         }
 
-        if (OvertoneSection.CHARTS !in hiddenSections) {
+        if (HomeSection.OVERTONE_FOR_YOU !in hiddenSections) {
             item(key = "overtone_charts_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Charts",
+                        text = "For you",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2f).sp
@@ -447,7 +402,7 @@ fun OvertoneHomeScreen(
             }
         }
 
-        if (OvertoneSection.QUICK_PICKS !in hiddenSections) {
+        if (HomeSection.OVERTONE_QUICK_PICKS !in hiddenSections) {
             item(key = "overtone_quick_picks_section") {
                 Column(
                     modifier = Modifier
@@ -534,7 +489,7 @@ fun OvertoneHomeScreen(
             }
         }
 
-        if (OvertoneSection.CONTINUE_LISTENING !in hiddenSections && continueListeningSongs.isNotEmpty()) {
+        if (HomeSection.OVERTONE_CONTINUE_LISTENING !in hiddenSections && continueListeningSongs.isNotEmpty()) {
             item(key = "overtone_continue_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -759,6 +714,7 @@ private fun OvertoneHeroPagerCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OvertoneRecommendedCard(
     song: Song,
@@ -769,6 +725,7 @@ private fun OvertoneRecommendedCard(
     onClick: () -> Unit,
     onLongPress: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -790,10 +747,14 @@ private fun OvertoneRecommendedCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
             )
     ) {
         Box(
@@ -832,86 +793,12 @@ private fun OvertoneRecommendedCard(
             style = MaterialTheme.typography.bodySmall,
             color = secondaryText,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(onClick = onLongPress)
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-@Composable
-private fun OvertoneRecommendedCard(
-    title: String,
-    subtitle: String,
-    startColor: Color,
-    endColor: Color,
-    icon: ImageVector,
-    width: Dp,
-    height: Dp,
-    cornerRadius: Dp,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.965f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "overtoneChartScale"
-    )
-
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(height)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(
-                brush = Brush.linearGradient(
-                    colors = listOf(startColor, endColor)
-                )
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(16.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.22f),
-            modifier = Modifier
-                .size(56.dp)
-                .align(Alignment.TopEnd)
-        )
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OvertoneQuickPickRow(
     song: Song,
@@ -925,6 +812,7 @@ private fun OvertoneQuickPickRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -953,10 +841,14 @@ private fun OvertoneQuickPickRow(
                 color = if (isCurrent) accentColor.copy(alpha = 0.35f) else hairlineColor,
                 shape = RoundedCornerShape(14.dp)
             )
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
             )
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically

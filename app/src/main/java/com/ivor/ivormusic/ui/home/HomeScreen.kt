@@ -1329,6 +1329,7 @@ fun HomeScreen(
                                                     contentPadding = listContentPadding,
                                                     videoMode = videoMode,
                                                     onVideoModeToggle = onVideoModeToggle,
+                                                    showModeToggle = showModeToggle,
                                                     listState = musicHomeScrollState,
                                                     hiddenSections = homeNavigation.hiddenHomeSections
                                                 )
@@ -1852,7 +1853,6 @@ fun HomeScreen(
         } else if (overtoneHomeStyle == OvertoneHomeStyle.OVERTONE) listOf(
             Triple(0, stringResource(R.string.tab_home), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.HomeOutlined)),
             Triple(1, stringResource(R.string.tab_search), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.SearchOutlined)),
-            Triple(4, "Explore", Pair(androidx.compose.material.icons.Icons.Filled.Subscriptions, androidx.compose.material.icons.Icons.Outlined.Subscriptions)),
             Triple(2, stringResource(R.string.tab_library), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryOutlined)),
             Triple(5, stringResource(R.string.settings_title), Pair(androidx.compose.material.icons.Icons.Filled.Settings, androidx.compose.material.icons.Icons.Filled.Settings))
         ) else listOf(
@@ -1861,10 +1861,7 @@ fun HomeScreen(
             Triple(2, stringResource(R.string.tab_library), Pair(com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryFilled, com.ivor.ivormusic.ui.theme.VeyraqIcons.LibraryOutlined))
         )
         val selectNavTab: (Int) -> Unit = { index ->
-            if (index == 4) {
-                navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                selectedTab = 1
-            } else if (index == 5) {
+            if (index == 5) {
                 navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onNavigateToSettings()
             } else if (selectedTab == index) {
@@ -2084,27 +2081,6 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (isOvertoneDetailChrome) {
-                    Box(modifier = glassNavContainerModifier) {
-                        Surface(
-                            onClick = {
-                                navBarHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                selectedTab = 1
-                            },
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                            contentColor = scheme.onSurface,
-                            modifier = Modifier.size(58.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Filled.Subscriptions,
-                                    contentDescription = "Explore",
-                                    modifier = Modifier.size(23.dp)
-                                )
-                            }
-                        }
-                    }
-
                     if (currentSong != null) {
                         Box(
                             modifier = Modifier

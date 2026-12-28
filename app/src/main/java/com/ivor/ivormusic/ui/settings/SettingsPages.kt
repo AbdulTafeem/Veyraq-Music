@@ -365,9 +365,14 @@ internal fun HomeNavigationSettingsPage(
         // What music Home and the Library show (#373). Your playlists, and
         // the last Library tab left on, cannot be switched off.
         item {
+            val isOvertoneActive = navPrefs.overtoneHomeStyleFlow.collectAsState().value ==
+                com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
+            val visibleSectionEntries = remember(isOvertoneActive) {
+                com.ivor.ivormusic.data.HomeSection.entries.filter { it.isOvertone == isOvertoneActive }
+            }
             SettingsSection(title = stringResource(R.string.cz_section_home_sections)) {
                 SettingsCard {
-                    com.ivor.ivormusic.data.HomeSection.entries.forEach { section ->
+                    visibleSectionEntries.forEach { section ->
                         val (icon, title) = when (section) {
                             com.ivor.ivormusic.data.HomeSection.SPEED_DIAL ->
                                 Icons.Rounded.Apps to stringResource(R.string.home_section_speed_dial)
@@ -379,6 +384,16 @@ internal fun HomeNavigationSettingsPage(
                                 Icons.AutoMirrored.Rounded.QueueMusic to stringResource(R.string.home_section_mixes)
                             com.ivor.ivormusic.data.HomeSection.JUMP_BACK_IN ->
                                 Icons.Rounded.History to stringResource(R.string.home_section_jump_back_in)
+                            com.ivor.ivormusic.data.HomeSection.OVERTONE_HERO ->
+                                Icons.Rounded.AutoAwesome to "Daily picks & mixes"
+                            com.ivor.ivormusic.data.HomeSection.OVERTONE_RECOMMENDED ->
+                                Icons.Rounded.Album to "Recommended for you"
+                            com.ivor.ivormusic.data.HomeSection.OVERTONE_FOR_YOU ->
+                                Icons.AutoMirrored.Rounded.QueueMusic to "For you"
+                            com.ivor.ivormusic.data.HomeSection.OVERTONE_QUICK_PICKS ->
+                                Icons.Rounded.Apps to "Quick picks"
+                            com.ivor.ivormusic.data.HomeSection.OVERTONE_CONTINUE_LISTENING ->
+                                Icons.Rounded.History to "Pick up where you left off"
                         }
                         SettingsToggleRow(
                             icon = icon,

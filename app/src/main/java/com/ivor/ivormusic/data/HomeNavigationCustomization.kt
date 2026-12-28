@@ -78,12 +78,17 @@ data class HomeNavigationCustomization(
  * The music Home sections someone can switch off. The [id]s are stored
  * and frozen.
  */
-enum class HomeSection(val id: String) {
+enum class HomeSection(val id: String, val isOvertone: Boolean = false) {
     SPEED_DIAL("speed_dial"),
     RECENT_ALBUMS("recent_albums"),
     ARTISTS("artists"),
     MIXES("mixes"),
-    JUMP_BACK_IN("jump_back_in");
+    JUMP_BACK_IN("jump_back_in"),
+    OVERTONE_HERO("overtone_hero", isOvertone = true),
+    OVERTONE_RECOMMENDED("overtone_recommended", isOvertone = true),
+    OVERTONE_FOR_YOU("overtone_for_you", isOvertone = true),
+    OVERTONE_QUICK_PICKS("overtone_quick_picks", isOvertone = true),
+    OVERTONE_CONTINUE_LISTENING("overtone_continue_listening", isOvertone = true);
 
     companion object {
         fun fromIds(raw: String?): Set<HomeSection> = raw.orEmpty().split(',')
