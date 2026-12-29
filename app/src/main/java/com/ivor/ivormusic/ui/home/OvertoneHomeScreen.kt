@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import com.ivor.ivormusic.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -174,16 +176,45 @@ fun OvertoneHomeScreen(
             .take(10)
     }
 
-    val heroSlides: List<OvertoneHeroSlide> = remember(songs, likedSongs, recommendedSongs) {
+    val strDailyPicks = stringResource(R.string.overtone_daily_picks)
+    val strMixedForYou = stringResource(R.string.overtone_mixed_for_you)
+    val strMixedForYouSub = stringResource(R.string.overtone_mixed_for_you_sub)
+    val strDailyMix = stringResource(R.string.overtone_daily_mix)
+    val strFreshDrops = stringResource(R.string.overtone_fresh_drops)
+    val strNewReleases = stringResource(R.string.overtone_new_releases)
+    val strNewReleasesSub = stringResource(R.string.overtone_new_releases_sub)
+    val strNewReleasesCard = stringResource(R.string.overtone_new_releases_card)
+    val strSavedRotation = stringResource(R.string.overtone_saved_rotation)
+    val strYourFavorites = stringResource(R.string.overtone_your_favorites)
+    val strYourFavoritesSub = stringResource(R.string.overtone_your_favorites_sub)
+    val strLikedSongs = stringResource(R.string.overtone_liked_songs)
+
+    val heroSlides: List<OvertoneHeroSlide> = remember(
+        songs,
+        likedSongs,
+        recommendedSongs,
+        strDailyPicks,
+        strMixedForYou,
+        strMixedForYouSub,
+        strDailyMix,
+        strFreshDrops,
+        strNewReleases,
+        strNewReleasesSub,
+        strNewReleasesCard,
+        strSavedRotation,
+        strYourFavorites,
+        strYourFavoritesSub,
+        strLikedSongs
+    ) {
         val dailyQueue = (likedSongs + songs).distinctBy { it.id }.ifEmpty { songs }
         val newReleasesQueue = recommendedSongs.ifEmpty { songs }
         listOf(
             OvertoneHeroSlide(
                 id = "mixed_daily",
-                kicker = "Daily picks",
-                heading = "Mixed for you",
-                subtitle = "Tailored blends from what you spin most",
-                cardTitle = "Daily Mix",
+                kicker = strDailyPicks,
+                heading = strMixedForYou,
+                subtitle = strMixedForYouSub,
+                cardTitle = strDailyMix,
                 startColor = Color(0xFFFF4B5C),
                 endColor = Color(0xFFE11D48),
                 icon = Icons.Rounded.CalendarMonth,
@@ -192,10 +223,10 @@ fun OvertoneHomeScreen(
             ),
             OvertoneHeroSlide(
                 id = "new_releases",
-                kicker = "Fresh drops",
-                heading = "New releases",
-                subtitle = "Recent tracks and albums ready to queue",
-                cardTitle = "New Releases",
+                kicker = strFreshDrops,
+                heading = strNewReleases,
+                subtitle = strNewReleasesSub,
+                cardTitle = strNewReleasesCard,
                 startColor = Color(0xFF8B5CF6),
                 endColor = Color(0xFF5B21B6),
                 icon = Icons.Rounded.NewReleases,
@@ -203,10 +234,10 @@ fun OvertoneHomeScreen(
             ),
             OvertoneHeroSlide(
                 id = "liked_blend",
-                kicker = "Saved rotation",
-                heading = "Your favorites",
-                subtitle = "Instant access to your liked tracks",
-                cardTitle = "Liked Songs",
+                kicker = strSavedRotation,
+                heading = strYourFavorites,
+                subtitle = strYourFavoritesSub,
+                cardTitle = strLikedSongs,
                 startColor = Color(0xFF2563EB),
                 endColor = Color(0xFF0EA5E9),
                 icon = Icons.Rounded.AutoAwesome,
@@ -251,7 +282,7 @@ fun OvertoneHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Home",
+                    text = stringResource(R.string.tab_home),
                     style = MaterialTheme.typography.displaySmall.copy(
                         fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
@@ -311,7 +342,7 @@ fun OvertoneHomeScreen(
             item(key = "overtone_recommended_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Recommended for you",
+                        text = stringResource(R.string.overtone_recommended_for_you),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2f).sp
@@ -363,7 +394,7 @@ fun OvertoneHomeScreen(
             item(key = "overtone_charts_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "For you",
+                        text = stringResource(R.string.overtone_for_you),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2f).sp
@@ -416,7 +447,7 @@ fun OvertoneHomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Quick picks",
+                            text = stringResource(R.string.overtone_quick_picks),
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.2f).sp
@@ -436,7 +467,7 @@ fun OvertoneHomeScreen(
                                 borderColor = hairlineColor,
                                 contentColor = primaryText,
                                 icon = Icons.Rounded.Shuffle,
-                                contentDescription = "Shuffle Quick picks"
+                                contentDescription = stringResource(R.string.overtone_shuffle_quick_picks)
                             )
                             OvertoneRoundAction(
                                 onClick = {
@@ -449,7 +480,7 @@ fun OvertoneHomeScreen(
                                 borderColor = Color.Transparent,
                                 contentColor = pageBackground,
                                 icon = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play Quick picks"
+                                contentDescription = stringResource(R.string.overtone_play_quick_picks)
                             )
                         }
                     }
@@ -493,7 +524,7 @@ fun OvertoneHomeScreen(
             item(key = "overtone_continue_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Pick up where you left off",
+                        text = stringResource(R.string.overtone_continue_listening),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2f).sp
@@ -737,8 +768,8 @@ private fun OvertoneRecommendedCard(
         label = "overtoneRecommendedScale"
     )
 
-    val title = song.title.takeIf { !isUnknownTitle(it) } ?: "Untitled"
-    val artist = song.artist.takeIf { !isUnknownArtist(it) } ?: "Unknown Artist"
+    val title = song.title.takeIf { !isUnknownTitle(it) } ?: stringResource(R.string.untitled_song)
+    val artist = song.artist.takeIf { !isUnknownArtist(it) } ?: stringResource(R.string.unknown_artist)
 
     Column(
         modifier = Modifier
@@ -824,8 +855,8 @@ private fun OvertoneQuickPickRow(
         label = "overtoneQuickPickScale"
     )
 
-    val title = song.title.takeIf { !isUnknownTitle(it) } ?: "Untitled"
-    val artist = song.artist.takeIf { !isUnknownArtist(it) } ?: "Unknown Artist"
+    val title = song.title.takeIf { !isUnknownTitle(it) } ?: stringResource(R.string.untitled_song)
+    val artist = song.artist.takeIf { !isUnknownArtist(it) } ?: stringResource(R.string.unknown_artist)
 
     Row(
         modifier = Modifier

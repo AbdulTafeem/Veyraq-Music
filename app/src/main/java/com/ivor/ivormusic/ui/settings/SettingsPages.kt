@@ -207,9 +207,9 @@ internal fun AppearanceSettingsPage(
                         icon = Icons.Rounded.Contrast,
                         title = stringResource(R.string.sp_amoled_black),
                         subtitle = if (amoledTheme) {
-                            "Pure black backgrounds in dark theme"
+                            stringResource(R.string.sp_amoled_black_on_sub)
                         } else {
-                            "Standard dark backgrounds"
+                            stringResource(R.string.sp_amoled_black_off_sub)
                         },
                         enabled = amoledTheme,
                         onToggle = onAmoledThemeToggle,
@@ -254,15 +254,15 @@ internal fun AppearanceSettingsPage(
                         kittyPrefs.getString("user_gender", "male").equals("female", ignoreCase = true)
                 )
             }
-            SettingsSection(title = "Extras") {
+            SettingsSection(title = stringResource(R.string.sp_extras_section)) {
                 SettingsCard {
                     SettingsToggleRow(
                         icon = Icons.Rounded.Favorite,
-                        title = "Ribbon Cat Mode",
+                        title = stringResource(R.string.sp_ribbon_cat_title),
                         subtitle = if (kittyEnabled) {
-                            "Ribbon Cat pink palette & player overlay active"
+                            stringResource(R.string.sp_ribbon_cat_on_sub)
                         } else {
-                            "Optional cute Ribbon Cat theme & animated player character"
+                            stringResource(R.string.sp_ribbon_cat_off_sub)
                         },
                         enabled = kittyEnabled,
                         onToggle = { enabled ->
@@ -276,8 +276,8 @@ internal fun AppearanceSettingsPage(
                     SettingsDivider()
                     SettingsToggleRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = "Christmas Snow",
-                        subtitle = "Soft seasonal snowfall overlay across screens",
+                        title = stringResource(R.string.sp_christmas_snow_title),
+                        subtitle = stringResource(R.string.sp_christmas_snow_sub),
                         enabled = snowEnabled,
                         onToggle = { snowPrefs.setChristmasSnow(it) }
                     )
@@ -288,15 +288,15 @@ internal fun AppearanceSettingsPage(
             val glassContext = androidx.compose.ui.platform.LocalContext.current
             val glassEnabled by com.ivor.ivormusic.ui.theme.GlassSettingsStore.rememberGlassNavAndMiniPlayerEnabled()
             val reduceGlass by com.ivor.ivormusic.ui.theme.GlassSettingsStore.rememberReduceGlass()
-            SettingsSection(title = "Liquid Glass") {
+            SettingsSection(title = stringResource(R.string.sp_liquid_glass_section)) {
                 SettingsCard {
                     SettingsToggleRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = "Glass navigation and mini player",
+                        title = stringResource(R.string.sp_glass_nav_title),
                         subtitle = if (glassEnabled) {
-                            "Translucent refracting glass on the bottom bar and mini player"
+                            stringResource(R.string.sp_glass_nav_on_sub)
                         } else {
-                            "Standard Material 3 bottom bar and mini player"
+                            stringResource(R.string.sp_glass_nav_off_sub)
                         },
                         enabled = glassEnabled,
                         onToggle = { enabled ->
@@ -307,8 +307,8 @@ internal fun AppearanceSettingsPage(
                         SettingsDivider()
                         SettingsToggleRow(
                             icon = Icons.Rounded.AutoAwesome,
-                            title = "Reduce glass effects",
-                            subtitle = "Soften refraction and blur for readability or battery",
+                            title = stringResource(R.string.sp_reduce_glass_title),
+                            subtitle = stringResource(R.string.sp_reduce_glass_sub),
                             enabled = reduceGlass,
                             onToggle = { reduce ->
                                 com.ivor.ivormusic.ui.theme.GlassSettingsStore.setReduceGlass(glassContext, reduce)
@@ -408,15 +408,15 @@ internal fun HomeNavigationSettingsPage(
                             com.ivor.ivormusic.data.HomeSection.JUMP_BACK_IN ->
                                 Icons.Rounded.History to stringResource(R.string.home_section_jump_back_in)
                             com.ivor.ivormusic.data.HomeSection.OVERTONE_HERO ->
-                                Icons.Rounded.AutoAwesome to "Daily picks & mixes"
+                                Icons.Rounded.AutoAwesome to stringResource(R.string.overtone_daily_picks_mixes)
                             com.ivor.ivormusic.data.HomeSection.OVERTONE_RECOMMENDED ->
-                                Icons.Rounded.Album to "Recommended for you"
+                                Icons.Rounded.Album to stringResource(R.string.overtone_recommended_for_you)
                             com.ivor.ivormusic.data.HomeSection.OVERTONE_FOR_YOU ->
-                                Icons.AutoMirrored.Rounded.QueueMusic to "For you"
+                                Icons.AutoMirrored.Rounded.QueueMusic to stringResource(R.string.overtone_for_you)
                             com.ivor.ivormusic.data.HomeSection.OVERTONE_QUICK_PICKS ->
-                                Icons.Rounded.Apps to "Quick picks"
+                                Icons.Rounded.Apps to stringResource(R.string.overtone_quick_picks)
                             com.ivor.ivormusic.data.HomeSection.OVERTONE_CONTINUE_LISTENING ->
-                                Icons.Rounded.History to "Pick up where you left off"
+                                Icons.Rounded.History to stringResource(R.string.overtone_continue_listening)
                         }
                         SettingsToggleRow(
                             icon = icon,

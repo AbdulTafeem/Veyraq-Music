@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_playlist_available">%2$d இல் %1$d பாடல்கள் ஆஃப்லைனில் கிடைக்கின்றன</string>
+    <string name="download_playlist_expanded">விரிவாக்கப்பட்டது</string>
+    <string name="download_playlist_collapsed">சுருக்கப்பட்டது</string>
+    <string name="download_playlist_none_offline">இந்தப் பாடல்கள் எதுவும் இன்னும் இந்தச் சாதனத்தில் இல்லை</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_playlist_available">%2$d లో %1$d ట్రాక్‌లు ఆఫ్‌లైన్‌లో అందుబాటులో ఉన్నాయి</string>
+    <string name="download_playlist_expanded">విస్తరించబడింది</string>
+    <string name="download_playlist_collapsed">కుదించబడింది</string>
+    <string name="download_playlist_none_offline">ఈ ట్రాక్‌లలో ఏవీ ఇంకా ఈ పరికరంలో లేవు</string>
+</resources>
