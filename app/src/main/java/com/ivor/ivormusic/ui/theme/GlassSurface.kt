@@ -58,6 +58,8 @@ val LocalGlassBackdropLayer = staticCompositionLocalOf<GraphicsLayer?> { null }
 val LocalRecordedBackdropLayer = staticCompositionLocalOf<GraphicsLayer?> { null }
 private val activeRecordingBackdropLayers =
     java.util.Collections.newSetFromMap(java.util.IdentityHashMap<GraphicsLayer, Boolean>())
+private val activeDrawingBackdropLayers =
+    java.util.Collections.newSetFromMap(java.util.IdentityHashMap<GraphicsLayer, Boolean>())
 
 @Composable
 fun rememberGlassTiltAngle(baseAngle: Float = 45f, enabled: Boolean = true): State<Float> {
@@ -108,7 +110,12 @@ fun Modifier.recordGlassBackdrop(layer: GraphicsLayer?): Modifier =
         } finally {
             activeRecordingBackdropLayers.remove(layer)
         }
-        drawLayer(layer)
+        activeDrawingBackdropLayers.add(layer)
+        try {
+            drawLayer(layer)
+        } finally {
+            activeDrawingBackdropLayers.remove(layer)
+        }
     }
 
 @Composable
@@ -165,7 +172,7 @@ fun Modifier.liquidGlassBackdrop(
         .drawWithContent {
             val w = size.width
             val h = size.height
-            if (w > 1f && h > 1f && !activeRecordingBackdropLayers.contains(backdropLayer) && !activeRecordingBackdropLayers.contains(localLayer)) {
+            if (w > 1f && h > 1f && !activeRecordingBackdropLayers.contains(backdropLayer) && !activeDrawingBackdropLayers.contains(backdropLayer) && !activeRecordingBackdropLayers.contains(localLayer)) {
                 val offset = rootOffset.value
                 val recorded = runCatching {
                     activeRecordingBackdropLayers.add(localLayer)

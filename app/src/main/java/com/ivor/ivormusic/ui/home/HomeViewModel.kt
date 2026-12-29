@@ -3840,12 +3840,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // "Liked Songs" is assembled locally so it works without a YouTube
         // login: stored metadata + YT-account likes + liked local songs.
         if (playlistId == "LM" || playlistId == "VLLM") {
-            val manuallyLiked = likedSongsRepository.likedSongs.value
-            val likedIds = likedSongsRepository.getAllLikedSongIds()
-            val likedLocalSongs = _songs.value.filter { it.id in likedIds }
-            // The held list is reused only while it is fresh. It was reused
-            // whenever it was not empty, so a short load (#370) stayed short
-            // until the app was restarted.
             val cachedLiked = _likedSongs.value
             val ytLiked = if (sessionManager.isLoggedIn() &&
                 (cachedLiked.isEmpty() || !loadedRecently(accountLoadedAtMs))
@@ -3860,7 +3854,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (fresh.isNotEmpty()) _likedSongs.value = fresh
                 fresh.ifEmpty { cachedLiked }
             } else cachedLiked
-            return (manuallyLiked + ytLiked + likedLocalSongs).distinctBy { it.id }
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val manuallyLiked = likedSongsRepository.likedSongs.value
+                val likedIds = likedSongsRepository.getAllLikedSongIds()
+                val likedLocalSongs = _songs.value.filter { it.id in likedIds }
+                (manuallyLiked + ytLiked + likedLocalSongs).distinctBy { it.id }
+            }
         }
 
         // Check local first

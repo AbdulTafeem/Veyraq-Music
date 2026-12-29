@@ -80,7 +80,6 @@ import com.ivor.ivormusic.data.Song
 import com.ivor.ivormusic.data.isUnknownArtist
 import com.ivor.ivormusic.data.isUnknownTitle
 import com.ivor.ivormusic.ui.player.rememberBlossomPalette
-import com.ivor.ivormusic.ui.theme.liquidGlassBackdrop
 import com.ivor.ivormusic.ui.components.VideoThumbnail
 
 object OvertoneDetailChromeState {
@@ -222,7 +221,6 @@ fun OvertonePlaylistDetailContent(
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .liquidGlassBackdrop(cornerRadius = 24.dp)
                                 .background(glassFill)
                                 .border(0.75.dp, glassBorder, CircleShape)
                                 .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -279,7 +277,6 @@ fun OvertonePlaylistDetailContent(
                         .padding(horizontal = 20.dp, vertical = 6.dp)
                         .height(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .liquidGlassBackdrop(cornerRadius = 14.dp)
                         .background(glassFill)
                         .border(0.75.dp, glassBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 14.dp),
@@ -640,7 +637,6 @@ private fun OvertoneGlassCircleButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .liquidGlassBackdrop(cornerRadius = size / 2)
             .background(glassFill)
             .border(0.75.dp, glassBorder, CircleShape)
             .clickable(

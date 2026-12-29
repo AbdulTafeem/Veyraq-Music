@@ -3795,15 +3795,24 @@ fun PlaylistDetailScreen(
     val canReorderRemote = isYouTubePlaylist && isInLibrary && playlist.id.startsWith("PL")
     val canEditSongs = isLocalPlaylist || canEditYouTubeSongs
 
+    val isLikedPlaylist = resolvedPlaylist.id == "LM" || resolvedPlaylist.id == "VLLM"
+    val liveLikedSongs by viewModel.likedSongs.collectAsState()
     val trackKeyPrefix = "playlist_${resolvedPlaylist.id}"
     var songRows by remember(resolvedPlaylist.id) {
-        val initialSongs = preloadedSongs
-            ?.let { if (isAlbum) it.sortedInAlbumOrder() else it }
-            .orEmpty()
+        val initialSongs = when {
+            preloadedSongs != null -> if (isAlbum) preloadedSongs.sortedInAlbumOrder() else preloadedSongs
+            isLikedPlaylist -> liveLikedSongs
+            else -> emptyList()
+        }
         mutableStateOf(playlistSongRows(initialSongs, trackKeyPrefix))
     }
+    LaunchedEffect(isLikedPlaylist, liveLikedSongs) {
+        if (isLikedPlaylist && liveLikedSongs.isNotEmpty() && songRows.isEmpty()) {
+            songRows = playlistSongRows(liveLikedSongs, trackKeyPrefix)
+        }
+    }
     val songs = remember(songRows) { songRows.map { it.song } }
-    val isFetching = remember { mutableStateOf(songs.isEmpty()) }
+    val isFetching = remember { mutableStateOf(songs.isEmpty() && !isLikedPlaylist) }
     var loadAttempted by remember { mutableStateOf(preloadedSongs != null) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
