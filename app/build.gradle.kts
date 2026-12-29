@@ -170,7 +170,7 @@ kotlin {
 
 // Build info available via BuildConfig
 android.defaultConfig.apply {
-    buildConfigField("String", "GITHUB_REPO", "\"AbdulTafeem/Veyraq-Music\"")
+    buildConfigField("String", "GITHUB_REPO", "\"AbdulTafeem/Veyraq-Releases\"")
     buildConfigField("String", "GITHUB_USERNAME", "\"AbdulTafeem\"")
 }
 
