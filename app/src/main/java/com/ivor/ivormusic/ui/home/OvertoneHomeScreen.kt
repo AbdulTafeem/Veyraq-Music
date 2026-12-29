@@ -937,7 +937,7 @@ private fun OvertoneQuickPickRow(
         }
 
         Surface(
-            onClick = onLongPress,
+            onClick = onClick,
             shape = CircleShape,
             color = Color.Transparent,
             modifier = Modifier.size(32.dp)
@@ -945,7 +945,7 @@ private fun OvertoneQuickPickRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
                     tint = if (isCurrent) accentColor else secondaryText,
                     modifier = Modifier.size(18.dp)
                 )

@@ -59,3 +59,10 @@
 # implementation and worker reachable.
 -keep class * extends androidx.room.RoomDatabase { <init>(...); }
 -keep class * extends androidx.work.ListenableWorker { <init>(...); }
+
+# Keep SharedPreferences listeners intact under R8 full mode so settings
+# changes propagate reliably across screens in release builds.
+-keep interface android.content.SharedPreferences$OnSharedPreferenceChangeListener { *; }
+-keepclassmembers class * implements android.content.SharedPreferences$OnSharedPreferenceChangeListener {
+    public void onSharedPreferenceChanged(android.content.SharedPreferences, java.lang.String);
+}

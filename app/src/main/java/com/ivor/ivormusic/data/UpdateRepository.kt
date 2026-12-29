@@ -187,19 +187,21 @@ class UpdateRepository {
          * Find the best matching APK for this device
          */
         fun findBestApk(assets: List<ApkAsset>): ApkAsset? {
+            val releaseAssets = assets.filterNot { it.name.contains("debug", ignoreCase = true) }
+            val candidates = releaseAssets.ifEmpty { assets }
             val abi = getDeviceAbi()
             // First try exact ABI match
-            val abiMatch = assets.find { asset ->
+            val abiMatch = candidates.find { asset ->
                 asset.name.contains(abi, ignoreCase = true)
             }
             if (abiMatch != null) return abiMatch
             
             // Try simplified match (arm64 -> v8a, armeabi -> v7a)
             val simplified = when {
-                abi.contains("arm64") || abi.contains("v8a") -> assets.find { 
+                abi.contains("arm64") || abi.contains("v8a") -> candidates.find { 
                     it.name.contains("v8a", ignoreCase = true) || it.name.contains("arm64", ignoreCase = true)
                 }
-                abi.contains("armeabi") || abi.contains("v7a") -> assets.find {
+                abi.contains("armeabi") || abi.contains("v7a") -> candidates.find {
                     it.name.contains("v7a", ignoreCase = true) || it.name.contains("armeabi", ignoreCase = true)
                 }
                 else -> null
@@ -208,7 +210,7 @@ class UpdateRepository {
             
             // Never return an APK for a different architecture. A universal
             // build is safe; an arbitrary first asset may simply not install.
-            return assets.find { it.name.contains("universal", ignoreCase = true) }
+            return candidates.find { it.name.contains("universal", ignoreCase = true) }
         }
     }
 }

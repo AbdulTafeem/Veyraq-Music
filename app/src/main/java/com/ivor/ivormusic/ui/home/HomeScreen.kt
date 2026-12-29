@@ -1,5 +1,7 @@
 package com.ivor.ivormusic.ui.home
 
+import androidx.compose.material.icons.rounded.Pause
+
 import com.ivor.ivormusic.ui.theme.liquidGlassBackdrop
 import com.ivor.ivormusic.ui.theme.toGlassTokens
 import com.ivor.ivormusic.ui.theme.recordGlassBackdrop
@@ -2114,7 +2116,7 @@ fun HomeScreen(
                                     )
                                 }
                                 Icon(
-                                    imageVector = if (isPlaying) androidx.compose.material.icons.Icons.Filled.Close else androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                                    imageVector = if (isPlaying) androidx.compose.material.icons.Icons.Rounded.Pause else androidx.compose.material.icons.Icons.Filled.PlayArrow,
                                     contentDescription = "Play or Pause",
                                     tint = scheme.onSurface,
                                     modifier = Modifier

@@ -406,6 +406,12 @@ fun BlossomNowPlayingScreen(
 
                         Spacer(modifier = Modifier.height(18.dp))
 
+                        val blossomContext = androidx.compose.ui.platform.LocalContext.current
+                        val blossomPrefs = remember(blossomContext) {
+                            com.ivor.ivormusic.data.ThemePreferences(blossomContext)
+                        }
+                        val isRomanized by blossomPrefs.lyricsRomanized.collectAsState()
+
                         PlaybackControls(
                             isPlaying = isPlaying,
                             isBuffering = isBuffering,
@@ -414,14 +420,28 @@ fun BlossomNowPlayingScreen(
                             onPrevious = onSkipPrevious,
                             onTogglePlay = onTogglePlayPause,
                             onNext = onSkipNext,
-                            onCastClick = { onShowQueueChange(true) },
+                            onCastClick = {
+                                val castIntent = android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                val btIntent = android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                runCatching { blossomContext.startActivity(castIntent) }
+                                    .onFailure { runCatching { blossomContext.startActivity(btIntent) } }
+                            },
                             onTranslateClick = {
-                                if (lyricsResult != null) onShowLyricsOverlayChange(!showLyricsOverlay)
+                                val nextRomanized = !isRomanized
+                                blossomPrefs.setLyricsRomanized(nextRomanized)
+                                if (nextRomanized && lyricsResult != null && !showLyricsOverlay) {
+                                    onShowLyricsOverlayChange(true)
+                                }
                             },
                             onLyricsClick = {
                                 if (lyricsResult != null) onShowLyricsOverlayChange(!showLyricsOverlay)
-                                else onShowQueueChange(true)
                             },
+                            isTranslateActive = isRomanized,
+                            isLyricsActive = showLyricsOverlay,
                             modifier = Modifier.fillMaxWidth()
                         )
 

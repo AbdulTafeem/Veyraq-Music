@@ -57,6 +57,8 @@ fun PlaybackControls(
     onCastClick: () -> Unit = {},
     onTranslateClick: () -> Unit = {},
     onLyricsClick: () -> Unit = {},
+    isTranslateActive: Boolean = false,
+    isLyricsActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val safeTint = ensureMinContrastWithWhite(accentTint)
@@ -140,16 +142,7 @@ fun PlaybackControls(
                 )
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Text(
-                text = "LyricsBlossom by Eplor",
-                fontSize = 12.sp,
-                color = utilityTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            Spacer(modifier = Modifier.weight(1f))
 
             Box(
                 modifier = Modifier
@@ -160,8 +153,8 @@ fun PlaybackControls(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Translate,
-                    contentDescription = "Translate Lyrics",
-                    tint = utilityTint,
+                    contentDescription = "Romanize Lyrics",
+                    tint = if (isTranslateActive) Color.White else utilityTint,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -178,7 +171,7 @@ fun PlaybackControls(
                 Icon(
                     imageVector = Icons.Rounded.FormatQuote,
                     contentDescription = "Lyrics",
-                    tint = utilityTint,
+                    tint = if (isLyricsActive) Color.White else utilityTint,
                     modifier = Modifier.size(19.dp)
                 )
             }
