@@ -447,6 +447,13 @@ internal fun buildSettingsSearchIndex(
         )
     ) { onOpenPage(SettingsPage.APP_ICON) }
     entry(
+        "app_language", stringResource(R.string.sp_app_language), stringResource(R.string.settings_appearance), Icons.Rounded.Public,
+        listOf(
+            "language", "app language", "locale", "translation", "bhasha",
+            "hindi", "telugu", "tamil", "arabic", "english", "rtl", "region"
+        )
+    ) { onOpenPage(SettingsPage.APPEARANCE) }
+    entry(
         "display_size", stringResource(R.string.sp_display_size), stringResource(R.string.settings_appearance), Icons.Rounded.FormatSize,
         listOf(
             "ui scale", "scale", "zoom", "font size", "text size", "bigger",
