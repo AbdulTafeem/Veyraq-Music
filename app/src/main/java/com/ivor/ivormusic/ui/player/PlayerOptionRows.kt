@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -166,12 +167,18 @@ internal fun OptionRow(
         if (trailing != OptionRowTrailing.NONE) {
             Spacer(modifier = Modifier.width(12.dp))
             when (trailing) {
-                OptionRowTrailing.CHEVRON -> Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
-                )
+                OptionRowTrailing.CHEVRON -> {
+                    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+                        androidx.compose.ui.unit.LayoutDirection.Rtl
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { if (isRtl) scaleX = -1f }
+                    )
+                }
 
                 OptionRowTrailing.CHECK -> Icon(
                     imageVector = Icons.Rounded.Check,

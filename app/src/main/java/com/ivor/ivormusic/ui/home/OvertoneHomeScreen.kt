@@ -281,6 +281,8 @@ fun OvertoneHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
                 Text(
                     text = stringResource(R.string.tab_home),
                     style = MaterialTheme.typography.displaySmall.copy(
@@ -294,7 +296,10 @@ fun OvertoneHomeScreen(
                         val s = 1f - 0.24f * collapseProgress
                         scaleX = s
                         scaleY = s
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
+                            if (isRtl) 1f else 0f,
+                            0.5f
+                        )
                         translationY = -6f * collapseProgress
                     }
                 )

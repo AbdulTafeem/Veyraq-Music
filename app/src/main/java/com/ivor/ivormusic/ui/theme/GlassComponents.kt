@@ -495,22 +495,26 @@ fun GlassSlider(
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
 
+    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
     Box(
         modifier = modifier.fillMaxWidth().height(36.dp).onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
-            .pointerInput(valueRange) {
+            .pointerInput(valueRange, isRtl) {
                 detectTapGestures { offset ->
-                    val f = (offset.x / trackWidthPx).coerceIn(0f, 1f)
+                    val raw = (offset.x / trackWidthPx).coerceIn(0f, 1f)
+                    val f = if (isRtl) 1f - raw else raw
                     onValueChange(valueRange.start + f * span)
                 }
             }
-            .pointerInput(valueRange) {
+            .pointerInput(valueRange, isRtl) {
                 detectDragGestures(
                     onDragStart = { dragging = true },
                     onDragEnd = { dragging = false },
                     onDragCancel = { dragging = false },
                     onDrag = { change, _ ->
                         change.consume()
-                        val f = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
+                        val raw = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
+                        val f = if (isRtl) 1f - raw else raw
                         onValueChange(valueRange.start + f * span)
                     }
                 )
