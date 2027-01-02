@@ -301,7 +301,7 @@ internal enum class SettingsPage {
     val parent: SettingsPage
         get() = when (this) {
             APPEARANCE, APP_ICON, DISPLAY_SIZE, PLAYER, MINI_PLAYER,
-            HOME_NAVIGATION, GESTURES, VIDEO_PLAYER, VIDEO_FEED, VIDEO_SHADERS, STANDBY, LYRICS_APPEARANCE,
+            HOME_NAVIGATION, GESTURES, VIDEO_PLAYER, VIDEO_FEED, VIDEO_SHADERS, STANDBY, LYRICS_APPEARANCE -> CUSTOMIZATION
             VIDEO_HOME -> CONTENT
             LOSSLESS -> ADVANCED
             else -> HUB
@@ -695,7 +695,11 @@ fun SettingsScreen(
     // the shrunken layer the gesture drew.
     LaunchedEffect(page) {
         if (peelCommitted) {
+            androidx.compose.runtime.withFrameNanos { }
             peelCommitted = false
+            isPeeling = false
+            peel.snapTo(0f)
+        } else if (isPeeling) {
             isPeeling = false
             peel.snapTo(0f)
         }
@@ -1353,7 +1357,17 @@ fun SettingsScreen(
                 },
                 label = label
             ) { currentPage ->
-                pageContent(currentPage)
+                if (currentPage == SettingsPage.HUB) {
+                    pageContent(currentPage)
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    ) {
+                        pageContent(currentPage)
+                    }
+                }
             }
         }
 
