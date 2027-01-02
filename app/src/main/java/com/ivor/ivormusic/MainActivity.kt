@@ -1,5 +1,7 @@
 package com.ivor.ivormusic
 
+import com.ivor.ivormusic.ui.theme.VeyraqMotion
+
 import com.ivor.ivormusic.ui.components.hiddenFraction
 import com.ivor.ivormusic.ui.components.DismissibleSnackbarHost
 import android.content.Intent
@@ -1661,10 +1663,10 @@ fun MusicApp(
             }
             composable(
                 route = "settings",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.settings.SettingsScreen(
                     currentThemeMode = currentThemeMode,
@@ -1840,10 +1842,10 @@ fun MusicApp(
             }
             composable(
                 route = "color_palette",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.theme.ColorPaletteScreen(
                     currentPalette = colorPalette,
@@ -1857,10 +1859,10 @@ fun MusicApp(
             }
             composable(
                 route = "subscriptions",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.video.SubscriptionsManagerScreen(
                     viewModel = homeViewModel,
@@ -1874,10 +1876,10 @@ fun MusicApp(
             }
             composable(
                 route = "backup",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.settings.BackupScreen(
                     onBack = { navController.popBackStack() }
@@ -1885,10 +1887,10 @@ fun MusicApp(
             }
             composable(
                 route = "not_interested",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.video.NotInterestedScreen(
                     viewModel = homeViewModel,
@@ -1906,10 +1908,10 @@ fun MusicApp(
                         type = androidx.navigation.NavType.StringType
                     }
                 ),
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 3 }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) { entry ->
                 val channelArg = entry.arguments?.getString("channelId").orEmpty()
                 com.ivor.ivormusic.ui.channel.ChannelScreen(
@@ -1942,10 +1944,10 @@ fun MusicApp(
             }
             composable(
                 route = "downloads",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 val downloadedSongs by playerViewModel.downloadedSongs.collectAsState()
                 val downloadedVideos by playerViewModel.downloadedVideos.collectAsState()
@@ -2018,10 +2020,10 @@ fun MusicApp(
             }
             composable(
                 route = "recap",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 3 }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.recap.RecapShelfScreen(
                     viewModel = recapViewModel,
@@ -2030,10 +2032,10 @@ fun MusicApp(
             }
             composable(
                 route = "taste",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.taste.TasteSetupScreen(
                     ignoreExisting = false,
@@ -2046,10 +2048,10 @@ fun MusicApp(
             }
             composable(
                 route = "update",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 // Local Only is handled inside the screen rather than by
                 // replacing it. The installed version, build, ABI and Android
@@ -2062,19 +2064,19 @@ fun MusicApp(
             }
             composable(
                 route = "licenses",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.settings.LicensesScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = "report",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.report.ReportBugScreen(
                     onBack = { navController.popBackStack() }
@@ -2082,10 +2084,10 @@ fun MusicApp(
             }
             composable(
                 route = "app_time_limit",
-                enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                exitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() },
-                popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }) + fadeIn() },
-                popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                enterTransition = { VeyraqMotion.pageEnter() },
+                exitTransition = { VeyraqMotion.pageExit() },
+                popEnterTransition = { VeyraqMotion.pagePopEnter() },
+                popExitTransition = { VeyraqMotion.pagePopExit() }
             ) {
                 com.ivor.ivormusic.ui.applock.AppTimeLimitScreen(
                     onBack = { navController.popBackStack() }

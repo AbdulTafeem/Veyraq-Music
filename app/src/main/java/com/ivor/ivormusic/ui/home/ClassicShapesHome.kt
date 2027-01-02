@@ -80,7 +80,6 @@ import com.ivor.ivormusic.ui.components.SkeletonBox
 import com.ivor.ivormusic.ui.components.SkeletonTextLine
 import com.ivor.ivormusic.ui.components.SongArtwork
 import com.ivor.ivormusic.ui.components.nowPlayingTitleColor
-import com.ivor.ivormusic.ui.festive.snowLedge
 import kotlinx.coroutines.delay
 
 /*
@@ -905,7 +904,7 @@ internal fun ShapesRecentAlbums(
                         Modifier
                             .fillMaxWidth()
                             .height(ALBUM_ART_HEIGHT)
-                            .snowLedge(ALBUM_ART_SHAPE)
+                            
                             .clip(ALBUM_ART_SHAPE)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     ) {
@@ -969,7 +968,7 @@ internal fun ShapesPlaylistShelf(
                     Box(
                         Modifier
                             .size(PLAYLIST_ART_SIZE)
-                            .snowLedge(artShape)
+                            
                             .clip(artShape)
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
@@ -987,7 +986,7 @@ internal fun ShapesPlaylistShelf(
                     Box(
                         Modifier
                             .size(PLAYLIST_ART_SIZE)
-                            .snowLedge(artShape)
+                            
                             .clip(artShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     ) {

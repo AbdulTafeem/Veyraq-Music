@@ -364,6 +364,8 @@ private const val ALBUM_FADE_MS = 500
  */
 @Composable
 private fun rememberFadedColorScheme(target: ColorScheme, fadeKey: Color?): ColorScheme {
+    val isLowEnd = rememberIsLowEndDevice()
+    if (isLowEnd) return target
     var from by remember { mutableStateOf(target) }
     var to by remember { mutableStateOf(target) }
     var lastKey by remember { mutableStateOf(fadeKey) }

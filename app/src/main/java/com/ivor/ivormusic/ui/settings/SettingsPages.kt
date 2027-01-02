@@ -246,8 +246,6 @@ internal fun AppearanceSettingsPage(
             val kittyPrefs = remember(kittyContext) {
                 kittyContext.getSharedPreferences("ivor_music_theme_prefs", android.content.Context.MODE_PRIVATE)
             }
-            val snowPrefs = remember(kittyContext) { ThemePreferences(kittyContext) }
-            val snowEnabled by snowPrefs.christmasSnow.collectAsState()
             var kittyEnabled by remember(kittyContext) {
                 mutableStateOf(
                     kittyPrefs.getBoolean("hello_kitty_cute_mode", false) &&
@@ -272,14 +270,6 @@ internal fun AppearanceSettingsPage(
                                 .putBoolean("hello_kitty_cute_mode", enabled)
                                 .apply()
                         }
-                    )
-                    SettingsDivider()
-                    SettingsToggleRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = stringResource(R.string.sp_christmas_snow_title),
-                        subtitle = stringResource(R.string.sp_christmas_snow_sub),
-                        enabled = snowEnabled,
-                        onToggle = { snowPrefs.setChristmasSnow(it) }
                     )
                 }
             }

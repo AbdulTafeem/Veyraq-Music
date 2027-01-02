@@ -256,10 +256,6 @@ internal fun buildSettingsSearchIndex(
         "sign_out", stringResource(R.string.sign_out), "Account", Icons.AutoMirrored.Rounded.Logout,
         listOf("logout", "log out", "disconnect", "remove account")
     ) { onOpenPage(SettingsPage.ACCOUNT) }
-    entry(
-        "koda_cloud", stringResource(R.string.cloud_title), "Veyraq Cloud", Icons.Rounded.Cloud,
-        listOf("cloud", "sync", "devices", "pair", "iphone", "mac", "windows", "recovery", "encrypted", "end-to-end")
-    ) { onOpenPage(SettingsPage.KODA_CLOUD) }
 
     // Customization
     entry(
@@ -316,13 +312,6 @@ internal fun buildSettingsSearchIndex(
             "full screen", "fullscreen", "lyrics", "screensaver", "night", "dim", "always on"
         )
     ) { onOpenPage(SettingsPage.STANDBY) }
-    entry(
-        "festive_snow", stringResource(R.string.festive_snow_title), stringResource(R.string.settings_customization), Icons.Rounded.AcUnit,
-        listOf(
-            "snow", "snowflakes", "festive", "christmas", "xmas", "holiday", "holidays", "winter",
-            "december", "seasonal", "tilt", "decoration"
-        )
-    ) { onOpenPage(SettingsPage.FESTIVE_SNOW) }
     entry(
         "standby_suggest", stringResource(R.string.cz_standby_suggest), stringResource(R.string.standby_title), Icons.Rounded.BatteryChargingFull,
         listOf("charging", "charger", "suggest", "offer", "sideways", "landscape", "set down")

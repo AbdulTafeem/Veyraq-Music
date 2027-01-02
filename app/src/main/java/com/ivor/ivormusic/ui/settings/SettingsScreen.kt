@@ -264,7 +264,6 @@ private class PolygonShape(private val polygon: RoundedPolygon) : Shape {
 internal enum class SettingsPage {
     HUB,
     ACCOUNT,
-    KODA_CLOUD,
     APPEARANCE,
     PLAYER,
     PLAYBACK,
@@ -292,8 +291,7 @@ internal enum class SettingsPage {
     VIDEO_SHADERS,
     STANDBY,
     LOSSLESS,
-    PROXY,
-    FESTIVE_SNOW;
+    PROXY;
 
     /**
      * Where back goes from this page. Most pages are opened from the hub;
@@ -304,7 +302,6 @@ internal enum class SettingsPage {
         get() = when (this) {
             APPEARANCE, APP_ICON, DISPLAY_SIZE, PLAYER, MINI_PLAYER,
             HOME_NAVIGATION, GESTURES, VIDEO_PLAYER, VIDEO_FEED, VIDEO_SHADERS, STANDBY, LYRICS_APPEARANCE,
-            FESTIVE_SNOW -> CUSTOMIZATION
             VIDEO_HOME -> CONTENT
             LOSSLESS -> ADVANCED
             else -> HUB
@@ -876,7 +873,6 @@ fun SettingsScreen(
         )
 
         SettingsPage.LASTFM -> LastFmSettingsPage(onBack = { page = SettingsPage.HUB })
-        SettingsPage.KODA_CLOUD -> KodaCloudSettingsPage(onBack = { page = SettingsPage.HUB })
         SettingsPage.LISTENBRAINZ -> ListenBrainzSettingsPage(onBack = { page = SettingsPage.HUB })
         SettingsPage.LYRICS_APPEARANCE -> LyricsAppearancePage(
             onBack = { page = SettingsPage.LYRICS_APPEARANCE.parent }
@@ -945,8 +941,6 @@ fun SettingsScreen(
         SettingsPage.STANDBY -> StandbySettingsPage(
             onBack = { page = SettingsPage.STANDBY.parent }
         )
-
-        SettingsPage.FESTIVE_SNOW -> LaunchedEffect(Unit) { page = SettingsPage.FESTIVE_SNOW.parent }
 
         SettingsPage.VIDEO_FEED -> VideoFeedSettingsPage(
             onBack = { page = SettingsPage.VIDEO_FEED.parent }
@@ -1765,11 +1759,6 @@ private fun SettingsHub(
                             selected = selectedPage == SettingsPage.ACCOUNT,
                             iconShape = MaterialShapes.Sunny.toShape(),
                             explanation = stringResource(R.string.si_hub_account)
-                        )
-                        SettingsDivider()
-                        KodaCloudHubRow(
-                            onClick = { onOpenPage(SettingsPage.KODA_CLOUD) },
-                            selected = selectedPage == SettingsPage.KODA_CLOUD
                         )
                     }
                 }

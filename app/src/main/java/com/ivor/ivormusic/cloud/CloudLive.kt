@@ -384,7 +384,7 @@ object CloudLive {
 
     /** Koda came to the screen, or left it. */
     fun foregroundChanged(isForeground: Boolean) {
-        if (!started) return
+        if (!started || !::app.isInitialized) return
         scope.launch {
             // Coming back to the screen is the one thing that asks a device
             // another copy of it pushed off the connection to try again.
@@ -423,7 +423,7 @@ object CloudLive {
 
     /** Something the other devices see changed in the player here: play, pause, a seek, the song, the queue. */
     fun playerChanged() {
-        if (!started) return
+        if (!started || !::app.isInitialized) return
         scope.launch {
             val playing = isPlayingHere()
             if (_state.value.isPlayingHere != playing) _state.update { it.copy(isPlayingHere = playing) }
@@ -1006,7 +1006,7 @@ object CloudLive {
 
     /** A notification of a sent item was tapped: open it now, or play a song. */
     fun openFromNotice(item: SendItem, from: String?) {
-        if (!started) return
+        if (!started || !::app.isInitialized) return
         scope.launch {
             if (item.isSong) {
                 if (!playSent(item)) _sentSongs.tryEmit(Opened(item, from, ++openedTokens))

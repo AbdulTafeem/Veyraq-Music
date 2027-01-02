@@ -1,5 +1,13 @@
 package com.ivor.ivormusic.ui.home
 
+import androidx.compose.foundation.LocalIndication
+
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.ivor.ivormusic.ui.theme.colorOsPressScale
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -303,11 +311,78 @@ fun OvertoneHomeScreen(
                         translationY = -6f * collapseProgress
                     }
                 )
-                if (showModeToggle) {
-                    com.ivor.ivormusic.ui.components.ModeMorphButton(
-                        videoMode = videoMode,
-                        onVideoModeChange = onVideoModeToggle
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val dlInteraction = remember { MutableInteractionSource() }
+                    val profileInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(primaryText.copy(alpha = 0.06f))
+                            .border(0.75.dp, primaryText.copy(alpha = 0.12f), CircleShape)
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .colorOsPressScale(interactionSource = dlInteraction, pressedScale = 0.90f)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = dlInteraction,
+                                    indication = LocalIndication.current,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onDownloadsClick()
+                                    }
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(R.string.cd_downloads),
+                                tint = primaryText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(16.dp)
+                                .background(primaryText.copy(alpha = 0.14f))
+                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .colorOsPressScale(interactionSource = profileInteraction, pressedScale = 0.90f)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = profileInteraction,
+                                    indication = LocalIndication.current,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onProfileClick()
+                                    }
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = stringResource(R.string.cd_profile),
+                                tint = primaryText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (showModeToggle) {
+                        com.ivor.ivormusic.ui.components.ModeMorphButton(
+                            videoMode = videoMode,
+                            onVideoModeChange = onVideoModeToggle
+                        )
+                    }
                 }
             }
         }
@@ -632,12 +707,25 @@ private fun OvertoneHeroPagerCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(192.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .height(196.dp)
+                .graphicsLayer {
+                    shadowElevation = 10.dp.toPx()
+                    shape = RoundedCornerShape(28.dp)
+                    clip = true
+                    ambientShadowColor = slide.endColor.copy(alpha = 0.28f)
+                    spotShadowColor = slide.endColor.copy(alpha = 0.34f)
+                }
                 .background(
                     brush = Brush.linearGradient(
                         colors = listOf(slide.startColor, slide.endColor)
                     )
+                )
+                .border(
+                    width = 0.85.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f))
+                    ),
+                    shape = RoundedCornerShape(28.dp)
                 )
         ) {
             if (coverSongs.isNotEmpty()) {

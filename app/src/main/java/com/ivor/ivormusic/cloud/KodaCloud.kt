@@ -214,7 +214,7 @@ object KodaCloud {
 
     /** The app came to the foreground. */
     fun becameActive() {
-        if (!started) return
+        if (!started || !::app.isInitialized) return
         scope.launch { if (_state.value.isAvailable) syncSoon(500) }
     }
 
@@ -1576,7 +1576,7 @@ object KodaCloud {
      * counts from when it was added), less any the person said to keep since.
      */
     fun staleDevices(state: State, nowMs: Long = System.currentTimeMillis()): List<Device> {
-        if (!started) return emptyList()
+        if (!started || !::app.isInitialized) return emptyList()
         return state.devices.filter { device ->
             if (!device.isActive || device.isThisDevice) return@filter false
             val seen = lastSeen(state, device) ?: return@filter false

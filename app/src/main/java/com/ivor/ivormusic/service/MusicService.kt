@@ -515,7 +515,7 @@ class MusicService : MediaLibraryService() {
         observeProfileSwitches()
 
         // 8. Koda Cloud's other devices see what plays here, and can control it.
-        com.ivor.ivormusic.cloud.CloudLive.attach(livePlayback)
+        // CloudLive decoupled
     }
 
     /**
@@ -593,7 +593,7 @@ class MusicService : MediaLibraryService() {
 
     override fun onDestroy() {
         KLog.i(TAG, "MusicService Destroying...")
-        com.ivor.ivormusic.cloud.CloudLive.detach(livePlayback)
+        // CloudLive decoupled
         // The widgets keep the track but must not keep claiming it is playing:
         // they render from a stored snapshot with no session of their own, so
         // nothing else would ever correct a playing flag left behind here.
@@ -817,6 +817,7 @@ class MusicService : MediaLibraryService() {
                 .setLoadControl(buildLoadControl())
                 .setAudioAttributes(AudioAttributes.DEFAULT, false)
                 .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
                 .build()
                 .also { transitionFilters[it] = transitionFilter }
         }
@@ -1328,7 +1329,7 @@ class MusicService : MediaLibraryService() {
                     Player.EVENT_POSITION_DISCONTINUITY,
                 )
             ) {
-                com.ivor.ivormusic.cloud.CloudLive.playerChanged()
+                // CloudLive decoupled
             }
         }
 

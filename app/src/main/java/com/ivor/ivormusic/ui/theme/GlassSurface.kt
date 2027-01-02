@@ -159,7 +159,7 @@ fun Modifier.liquidGlassBackdrop(
     val localLayer = rememberGraphicsLayer()
     val rootOffset = remember { GlassOffsetHolder() }
     val effectCache = remember { RenderEffectCache() }
-    val useAgsl = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tokens.quality == GlassQuality.FULL && !tokens.reduceGlass
+    val useAgsl = false // Bypass per-frame offscreen AGSL refraction overdraw for locked 120Hz scroll
     val dynamicSheenAngle = tokens.sheenAngle
     val lensShader = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         remember { runCatching { createLiquidGlassShader() }.getOrNull() }

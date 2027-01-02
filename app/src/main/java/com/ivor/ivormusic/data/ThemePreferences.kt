@@ -87,16 +87,17 @@ class ThemePreferences(context: Context) {
         _overtoneHomeStyle.asStateFlow()
 
     private fun getOvertoneHomeStylePreference(): com.ivor.ivormusic.ui.home.OvertoneHomeStyle {
-        return com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
+        val raw = prefs.getString("overtone_home_style", com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name)
+        return runCatching {
+            com.ivor.ivormusic.ui.home.OvertoneHomeStyle.valueOf(raw ?: com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name)
+        }.getOrDefault(com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE)
     }
 
     fun setOvertoneHomeStyle(style: com.ivor.ivormusic.ui.home.OvertoneHomeStyle) {
-        prefs.edit().putString("overtone_home_style", com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE.name).apply()
-        _overtoneHomeStyle.value = com.ivor.ivormusic.ui.home.OvertoneHomeStyle.OVERTONE
+        prefs.edit().putString("overtone_home_style", style.name).apply()
+        _overtoneHomeStyle.value = style
     }
 
-    private val _christmasSnow = MutableStateFlow(getChristmasSnowPreference())
-    val christmasSnow: StateFlow<Boolean> = _christmasSnow.asStateFlow()
     val appIcon: StateFlow<String> = _appIcon.asStateFlow()
 
     private val _loadLocalSongs = MutableStateFlow(getLoadLocalSongsPreference())
@@ -455,11 +456,7 @@ class ThemePreferences(context: Context) {
 
     // Festive snow on Home from December 1 to January 6 (FestiveSeason), and
     // whether it drifts the way the phone leans. Both on unless turned off.
-    private val _festiveSnow = MutableStateFlow(getFestiveSnowPreference())
-    val festiveSnow: StateFlow<Boolean> = _festiveSnow.asStateFlow()
 
-    private val _festiveSnowTilt = MutableStateFlow(getFestiveSnowTiltPreference())
-    val festiveSnowTilt: StateFlow<Boolean> = _festiveSnowTilt.asStateFlow()
 
     // Lyrics are set from the start edge by default, as most music apps set
     // them; centred is the choice. Stored as "centred" so the default is false.
@@ -518,7 +515,6 @@ class ThemePreferences(context: Context) {
             KEY_PALETTE_STYLE -> _paletteStyle.value = getPaletteStylePreference()
             KEY_LOAD_LOCAL_SONGS -> _loadLocalSongs.value = getLoadLocalSongsPreference()
             KEY_AMBIENT_BACKGROUND -> _ambientBackground.value = getAmbientBackgroundPreference()
-            KEY_CHRISTMAS_SNOW -> _christmasSnow.value = getChristmasSnowPreference()
             KEY_MOTION_ARTWORK -> _motionArtwork.value = getMotionArtworkPreference()
             KEY_MOTION_ARTWORK_WIFI_ONLY -> _motionArtworkWifiOnly.value = getMotionArtworkWifiOnlyPreference()
             KEY_MOTION_ARTWORK_QUALITY -> _motionArtworkQuality.value = getMotionArtworkQualityPreference()
@@ -649,8 +645,6 @@ class ThemePreferences(context: Context) {
             KEY_HIDE_WATCHED_IN_FEED -> _hideWatchedInFeed.value = getHideWatchedInFeedPreference()
             KEY_STANDBY_SUGGEST -> _standbySuggest.value = getStandbySuggestPreference()
             KEY_STANDBY_DIM -> _standbyDim.value = getStandbyDimPreference()
-            KEY_FESTIVE_SNOW -> _festiveSnow.value = getFestiveSnowPreference()
-            KEY_FESTIVE_SNOW_TILT -> _festiveSnowTilt.value = getFestiveSnowTiltPreference()
             KEY_LYRICS_CENTERED -> _lyricsCentered.value = getLyricsCenteredPreference()
             KEY_LYRICS_ROMANIZED -> _lyricsRomanized.value = getLyricsRomanizedPreference()
             in LYRICS_LOOK_KEYS -> _lyricsLook.value = readLyricsLook()
@@ -1308,8 +1302,6 @@ class ThemePreferences(context: Context) {
         private const val KEY_HIDE_WATCHED_IN_FEED = "hide_watched_in_feed"
         private const val KEY_STANDBY_SUGGEST = "standby_suggest_charging"
         private const val KEY_STANDBY_DIM = "standby_dim_idle"
-        private const val KEY_FESTIVE_SNOW = "festive_snow"
-        private const val KEY_FESTIVE_SNOW_TILT = "festive_snow_tilt"
         private const val KEY_ICON_BEFORE_CHRISTMAS = "icon_before_christmas"
         private const val KEY_STYLE_BEFORE_CHRISTMAS = "icon_style_before_christmas"
         private const val KEY_FESTIVE_ICON_SEASON = "festive_icon_season"
@@ -1547,30 +1539,6 @@ class ThemePreferences(context: Context) {
 
     private fun isDecemberSeason(): Boolean {
         return java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER
-    }
-
-    private fun getChristmasSnowPreference(): Boolean {
-        val isDec = isDecemberSeason()
-        if (!isDec && !prefs.getBoolean(KEY_CHRISTMAS_SNOW_OVERRIDE, false)) {
-            if (prefs.contains(KEY_CHRISTMAS_SNOW)) {
-                prefs.edit().remove(KEY_CHRISTMAS_SNOW).apply()
-            }
-            return false
-        }
-        return prefs.getBoolean(KEY_CHRISTMAS_SNOW, isDec)
-    }
-
-    fun refreshSeasonalSnow() {
-        _christmasSnow.value = getChristmasSnowPreference()
-    }
-
-    fun setChristmasSnow(enabled: Boolean) {
-        val isDec = isDecemberSeason()
-        prefs.edit()
-            .putBoolean(KEY_CHRISTMAS_SNOW, enabled)
-            .putBoolean(KEY_CHRISTMAS_SNOW_OVERRIDE, !isDec && enabled)
-            .apply()
-        _christmasSnow.value = enabled
     }
 
     /**
@@ -3221,21 +3189,7 @@ class ThemePreferences(context: Context) {
         prefs.edit().putBoolean(KEY_STANDBY_DIM, dim).apply()
         _standbyDim.value = dim
     }
-
-    private fun getFestiveSnowPreference(): Boolean =
-        prefs.getBoolean(KEY_FESTIVE_SNOW, true)
-
-    fun setFestiveSnow(on: Boolean) {
-        prefs.edit().putBoolean(KEY_FESTIVE_SNOW, on).apply()
-        _festiveSnow.value = on
-    }
-
-    private fun getFestiveSnowTiltPreference(): Boolean =
-        prefs.getBoolean(KEY_FESTIVE_SNOW_TILT, true)
-
     fun setFestiveSnowTilt(on: Boolean) {
-        prefs.edit().putBoolean(KEY_FESTIVE_SNOW_TILT, on).apply()
-        _festiveSnowTilt.value = on
     }
 
     /**

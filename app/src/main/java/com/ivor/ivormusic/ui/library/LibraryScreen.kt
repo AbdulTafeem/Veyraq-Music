@@ -4283,7 +4283,7 @@ fun PlaylistDetailScreen(
                 onShare = {
                     val shareUrl = when {
                         isAlbum -> "https://music.youtube.com/browse/${resolvedPlaylist.id}"
-                        resolvedPlaylist.id.startsWith("PL") -> "https://music.youtube.com/playlist?list=${resolvedPlaylist.id}"
+                        resolvedPlaylist.id.startsWith("PL") -> if (resolvedPlaylist.id.startsWith("PL") || resolvedPlaylist.id.startsWith("OLAK")) "https://music.youtube.com/playlist?list=${resolvedPlaylist.id}" else "${resolvedPlaylist.name} — Veyraq Playlist"
                         else -> resolvedPlaylist.name
                     }
                     val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -4624,7 +4624,7 @@ fun PlaylistDetailScreen(
                                                     val shareUrl = if (isAlbum && resolvedPlaylist.id.startsWith("MPRE")) {
                                                         "https://music.youtube.com/browse/${resolvedPlaylist.id}"
                                                     } else {
-                                                        "https://music.youtube.com/playlist?list=${resolvedPlaylist.id}"
+                                                        if (resolvedPlaylist.id.startsWith("PL") || resolvedPlaylist.id.startsWith("OLAK")) "https://music.youtube.com/playlist?list=${resolvedPlaylist.id}" else "${resolvedPlaylist.name} — Veyraq Playlist"
                                                     }
                                                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                                         type = "text/plain"

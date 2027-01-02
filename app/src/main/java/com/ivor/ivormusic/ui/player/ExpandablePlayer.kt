@@ -703,16 +703,6 @@ fun ExpandablePlayer(
                             shuffleOn = miniShuffleOn,
                             repeatMode = miniRepeatMode
                         )
-                        val miniSnowCtx = LocalContext.current
-                        val miniSnowEnabled by remember(miniSnowCtx) {
-                            com.ivor.ivormusic.data.ThemePreferences(miniSnowCtx).christmasSnow
-                        }.collectAsState()
-                        val miniIsDark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
-                        com.ivor.ivormusic.ui.components.MiniPlayerSnowOverlay(
-                            visible = miniSnowEnabled,
-                            isDarkTheme = miniIsDark,
-                            modifier = Modifier.fillMaxSize()
-                        )
                     }
                 }
 
